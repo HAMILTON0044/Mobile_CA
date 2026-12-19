@@ -71,13 +71,9 @@ private fun SignedInNavigation(apis: SessionApis, onLogout: () -> Unit) {
         }
     }
 
-    Scaffold(
-        bottomBar = {
-            DayWellDock(route, ::selectTab) { target ->
-                nav.navigate(target) { launchSingleTop = true }
-            }
-        },
-    ) { padding ->
+    DayWellDock(route, ::selectTab, record = { target ->
+        nav.navigate(target) { launchSingleTop = true }
+    }) { padding ->
         NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.padding(padding)) {
             composable(Routes.HOME) {
                 DashboardScreen(
