@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daywell.app.R
 import com.daywell.app.core.model.WellnessRecord
 import com.daywell.app.core.network.RecordApi
+import com.daywell.app.core.recordToday
 import com.daywell.app.navigation.LocalRecordApi
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -192,13 +193,13 @@ private fun ExerciseFields(form: ExerciseForm, validate: Boolean, enabled: Boole
                 DatePickerDialog(context, { _, year, month, date ->
                     change(form.copy(day = LocalDate.of(year, month + 1, date)))
                 }, day.year, day.monthValue - 1, day.dayOfMonth).apply {
-                    datePicker.maxDate = exerciseToday().atStartOfDay(java.time.ZoneId.systemDefault())
+                    datePicker.maxDate = recordToday().atStartOfDay(java.time.ZoneId.systemDefault())
                         .toInstant().toEpochMilli()
                 }.show()
             }) { Text(stringResource(R.string.ex_change_date)) }
         }
     }
-    if (day.isAfter(exerciseToday())) {
+    if (day.isAfter(recordToday())) {
         Text(stringResource(R.string.ex_future), color = MaterialTheme.colorScheme.error)
     }
     val activityError = (validate || form.activity.isNotEmpty()) && !form.activityValid

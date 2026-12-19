@@ -1,26 +1,10 @@
 # Author: A. Called by Test-Auth.ps1 on the isolated test database.
 param($Base, $AliceToken, $BobToken)
 $ErrorActionPreference = 'Stop'
+# Reuse the API assertions from the calling Test-Auth.ps1 script.
 function Invoke-ProfileCheck($route, $method, $status, $token, $body = $null) {
-    $params = @{
-        Uri = "$Base/api/v1/$route"
-        Method = $method
-        SkipHttpErrorCheck = $true
-    }
-    if ($token) { $params.Headers = @{ Authorization = "Bearer $token" } }
-    if ($null -ne $body) {
-        $params.Body = $body | ConvertTo-Json
-        $params.ContentType = 'application/json; charset=utf-8'
-    }
-    $result = Invoke-WebRequest @params
-    if ($result.StatusCode -ne $status) { throw "$method $route expected $status, got $($result.StatusCode)" }
-    Write-Host "PASS $method $route $status"
-    if ($result.Content) {
-        $data = $result.Content | ConvertFrom-Json
-        if ($status -ge 400) {
-            if (!($data.code -and $data.detail -and $data.traceId)) { throw 'Invalid API error.' }
-        } else { return $data }
-    }
+    $data = Invoke-DayWellApiCheck $route $method $status $token $body
+    if ($status -lt 400) { return $data }
 }
 
 Invoke-ProfileCheck profile GET 401 ''

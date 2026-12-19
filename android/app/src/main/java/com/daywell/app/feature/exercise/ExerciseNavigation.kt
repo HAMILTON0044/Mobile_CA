@@ -17,6 +17,7 @@ import com.daywell.app.R
 import com.daywell.app.core.model.RecordKind
 import com.daywell.app.core.model.WellnessRecord
 import com.daywell.app.core.network.RecordApi
+import com.daywell.app.core.recordToday
 import com.daywell.app.feature.goals.GoalsApi
 import com.daywell.app.navigation.LocalRecordApi
 import kotlinx.coroutines.CancellationException
@@ -109,7 +110,7 @@ private fun ExerciseList(api: RecordApi, goals: GoalsApi?, back: () -> Unit, add
         Spacer(Modifier.height(12.dp))
         val listModifier = if (rows == null) Modifier else Modifier.testTag("recordsReady")
         val incompleteDay = rows?.lastOrNull()?.recordDay?.takeIf { cursor != null }
-        val today = exerciseToday().toString()
+        val today = recordToday().toString()
         val groups = remember(rows) { rows.orEmpty().groupBy { it.recordDay } }
         LazyColumn(listModifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (rows != null && (incompleteDay == null || incompleteDay < today)) {

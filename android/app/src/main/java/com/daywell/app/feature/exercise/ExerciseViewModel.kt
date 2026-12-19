@@ -2,12 +2,11 @@ package com.daywell.app.feature.exercise
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.daywell.app.core.model.ApiError
 import com.daywell.app.core.model.CreateRecordRequest
 import com.daywell.app.core.model.RecordKind
 import com.daywell.app.core.model.WellnessRecord
 import com.daywell.app.core.network.RecordApi
-import com.google.gson.Gson
+import com.daywell.app.core.network.apiError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -124,9 +123,7 @@ internal class ExerciseViewModel(private val api: RecordApi, private val id: Lon
     }
 
     private fun failure(response: Response<*>) {
-        val error = runCatching {
-            Gson().fromJson(response.errorBody()?.string(), ApiError::class.java)
-        }.getOrNull()
+        val error = response.apiError()
         val problem = when (response.code()) {
             400 -> Problem.INVALID
             401 -> Problem.SESSION

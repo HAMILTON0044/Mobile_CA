@@ -1,27 +1,37 @@
 # Author: A. Run via Start-Local.ps1 -Test.
 param([string]$Base, [string]$Alice, [string]$Bob)
 $ErrorActionPreference = 'Stop'
-function Invoke-AuthCheck($route, $expected, $token = '', $email = '', $password = '') {
+function Invoke-DayWellApiCheck($route, $method, $status, $token, $body = $null) {
     $params = @{
-        Uri = "$Base/api/v1/auth/$route"
-        Method = if ($route -eq 'me') { 'GET' } else { 'POST' }
+        Uri = "$Base/api/v1/$route"
+        Method = $method
         SkipHttpErrorCheck = $true
     }
     if ($token) { $params.Headers = @{ Authorization = "Bearer $token" } }
-    if ($route -in 'login','register') {
-        $params.ContentType = 'application/json'
-        $params.Body = @{ email = $email; password = $password } | ConvertTo-Json
+    if ($null -ne $body) {
+        $params.Body = $body | ConvertTo-Json
+        $params.ContentType = 'application/json; charset=utf-8'
     }
-    $response = Invoke-WebRequest @params
-    if ($response.StatusCode -ne $expected) { throw "$route expected $expected, got $($response.StatusCode)" }
-    Write-Host "PASS $route $expected"
-    if ($response.Content) {
-        $json = $response.Content | ConvertFrom-Json
-        if ($expected -ge 400 -and !($json.code -and $json.detail -and $json.traceId)) { throw 'Invalid error format.' }
-        return $json
+    $result = Invoke-WebRequest @params
+    if ($result.StatusCode -ne $status) { throw "$method $route expected $status, got $($result.StatusCode)" }
+    Write-Host "PASS $method $route $status"
+    if ($result.Content) {
+        $data = $result.Content | ConvertFrom-Json
+        if ($status -ge 400) {
+            if (!($data.code -and $data.detail -and $data.traceId)) { throw 'Invalid API error.' }
+        }
+        return $data
     }
 }
+
+function Invoke-AuthCheck($route, $expected, $token = '', $email = '', $password = '') {
+    $method = if ($route -eq 'me') { 'GET' } else { 'POST' }
+    $body = if ($route -in 'login','register') { @{ email = $email; password = $password } }
+    Invoke-DayWellApiCheck "auth/$route" $method $expected $token $body
+}
+
 $null = Invoke-AuthCheck me 401
+$null = Invoke-DayWellApiCheck records GET 401 ''
 $address = "test+$([guid]::NewGuid())@demo.example.com"
 foreach ($bad in 'missing-at', 'a@local', 'a..b@example.com', 'a@-demo.com', "a@example.com`nextra") {
     if ((Invoke-AuthCheck register 400 '' $bad $Alice).code -ne 'invalid_email') { throw 'Invalid address accepted.' }
@@ -40,6 +50,7 @@ $a = Invoke-AuthCheck login 200 '' ' Alice@example.com ' $Alice
 $b = Invoke-AuthCheck login 200 '' 'bob@example.com' $Bob
 $otherDevice = Invoke-AuthCheck login 200 '' 'alice@example.com' $Alice
 if (!$a.accessToken -or [datetimeoffset]$a.expiresAt -le [datetimeoffset]::UtcNow) { throw 'Missing token or expiry.' }
+$null = Invoke-DayWellApiCheck 'records?kind=exercise' GET 200 $a.accessToken
 $id = (Invoke-AuthCheck me 200 $a.accessToken).userId
 if (!$id -or $id -eq (Invoke-AuthCheck me 200 $b.accessToken).userId) { throw 'Expected two identities.' }
 $null = Invoke-AuthCheck logout 204 $a.accessToken

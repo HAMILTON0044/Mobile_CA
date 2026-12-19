@@ -1,4 +1,5 @@
 using DayWell.Auth;
+using static DayWell.ApiResults;
 
 namespace DayWell.Exercise;
 
@@ -13,9 +14,6 @@ internal static class ExerciseEndpoints
         api.MapPut("/records/{id:long}", Update);
         api.MapDelete("/records/{id:long}", Delete);
     }
-
-    private static IResult Error(HttpContext ctx, int status, string code, string detail) =>
-        Results.Json(new { code, detail, traceId = ctx.TraceIdentifier }, statusCode: status);
 
     private static IResult Missing(HttpContext ctx) => Error(ctx, 404, "not_found", "Exercise not found.");
 

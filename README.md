@@ -13,7 +13,7 @@ DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目
 
 ## 第一次运行
 
-1. 已在认证分支的成员可以直接进行第 2 步。新成员可参考下方的分支命令，示例以 B 为例。合并到 `develop` 前，认证功能仅在对应功能分支可用。
+1. 确认当前分支包含最新的公共代码。新成员可参考下方的分支命令，示例以 B 为例。
 2. 在 Android Studio 选择 **File → Open**，打开仓库中的 **`android/`**，等待 Gradle Sync 完成。
 3. 使用 SDK Manager 安装项目所需的 Android SDK Platform 37。最低运行版本为 API 26。使用项目自带的 Gradle Wrapper，首次同步需要联网。Gradle 守护进程配置指定 JDK 25，若自动下载失败，请先检查 Gradle 的 JDK 和网络配置。
 4. 启动一台模拟器或连接一台开启 USB 调试的测试设备。按下文启动后端并转发端口，然后对 `app` 点击 **Run**，使用本地测试账号登录。
@@ -70,12 +70,15 @@ Android 的 [AuthTest](android/app/src/test/java/com/daywell/app/AuthTest.kt) �
 | [数据模型](android/app/src/main/java/com/daywell/app/core/model) | 复用登录、请求、记录、分页及错误模型。字段名称与 JSON 对应。 |
 | [AuthApi](android/app/src/main/java/com/daywell/app/core/network/AuthApi.kt) · [RecordApi](android/app/src/main/java/com/daywell/app/core/network/RecordApi.kt) | [ApiClient](android/app/src/main/java/com/daywell/app/core/network/ApiClient.kt) 创建 Retrofit 实例并处理认证。 |
 | [版本目录](android/gradle/libs.versions.toml) · [应用依赖](android/app/build.gradle.kts) | 已引入 Navigation Compose、ViewModel、Lifecycle、Retrofit、Gson、OkHttp 和 DataStore。新增依赖前先查这里。 |
+| [RecordDate.kt](android/app/src/main/java/com/daywell/app/core/RecordDate.kt) | 用 `recordToday()` 取得新加坡日期，供运动、目标、个人资料和后续首页统计共用。 |
+| [Program.cs](backend/DayWell.Api/Program.cs) | 集中注册服务和 `/api/v1`。各模块的 `*Endpoints.cs` 负责路由和校验，`*Store.cs` 负责读写数据。[ApiResults.cs](backend/DayWell.Api/ApiResults.cs) 统一错误响应格式。 |
+| [Database](backend/DayWell.Api/Database) | 建表脚本随构建和发布复制。初始化时创建账号、资料和目标表，服务启动时检查运动记录表。 |
 
-**交接给 B、C、D**　当前后端已实现认证、个人资料和每日目标。记录表、记录 API 及业务页面仍需各模块完成。
+**交接给 B、C、D**　认证、个人资料、每日目标和运动记录已接通。睡眠记录与跨类型历史查询仍待接入。
 
 - Android 在已登录的 Composable 中读取 `com.daywell.app.navigation.LocalRecordApi.current`，传给当前会话的 Repository 或页面 ViewModel。不要跨账号缓存客户端或记录。每个会话自动携带自己的 Bearer Token。
-- B、C 自行商定通用记录读写方法及测试的分工。两类记录走同一套接口，按 `kind` 区分。新增、详情、修改、删除各实现一次，业务规则按类型分别校验。
-- .NET 在 [Program.cs](backend/DayWell.Api/Program.cs) 的 `api` 路由组下添加记录接口，复用 `MySqlDataSource`。引用 `DayWell.Auth` 后用 `ClaimsPrincipal.UserId()` 取得用户 ID。记录表的 `user_id` 应关联 [users.id](backend/DayWell.Api/Database/auth.sql)（有符号 BIGINT）。所有记录读写都要按当前用户限定范围。
+- [ExerciseEndpoints.cs](backend/DayWell.Api/Exercise/ExerciseEndpoints.cs) 已注册 `/records` 路由，目前只处理运动。接入睡眠和历史筛选时，在同一套接口中按 `kind` 区分业务规则，避免重复注册相同路径和请求方法。
+- [记录表](backend/DayWell.Api/Database/records.sql) 通过 `user_id` 关联 [users.id](backend/DayWell.Api/Database/auth.sql)。复用 `MySqlDataSource` 和 `ClaimsPrincipal.UserId()`，所有记录读写都按当前用户限定范围。
 
 ## 各模块的实现与验收
 

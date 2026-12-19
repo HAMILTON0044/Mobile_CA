@@ -2,16 +2,22 @@ using MySqlConnector;
 
 namespace DayWell.Exercise;
 
-// Author: C. All operations are scoped to the signed-in user and exercise records.
-internal sealed class ExerciseStore(MySqlDataSource db)
+// Author: C. Keep table setup on service startup, after the user schema exists.
+internal sealed class ExerciseSchema(MySqlDataSource db) : IHostedService
 {
-    public async Task InitializeAsync(string root, CancellationToken ct)
+    public async Task StartAsync(CancellationToken ct)
     {
-        var sql = await File.ReadAllTextAsync(Path.Combine(root, "Exercise", "records.sql"), ct);
+        var sql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Database", "records.sql"), ct);
         await using var command = db.CreateCommand(sql);
         await command.ExecuteNonQueryAsync(ct);
     }
 
+    public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+}
+
+// Author: C. All operations are scoped to the signed-in user and exercise records.
+internal sealed class ExerciseStore(MySqlDataSource db)
+{
     private const string Select = """
         SELECT id, version, record_day, duration_min, activity, note
         FROM wellness_records

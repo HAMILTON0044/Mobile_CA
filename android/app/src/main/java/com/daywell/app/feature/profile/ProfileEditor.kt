@@ -18,8 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.daywell.app.R
-import java.time.Year
-import java.time.ZoneId
+import com.daywell.app.core.recordToday
 
 /** @author A */
 internal fun validWeight(text: String): Boolean = text.isEmpty() ||
@@ -35,7 +34,7 @@ internal fun ProfileEditor(
     var year by rememberSaveable { mutableStateOf(current.birthYear?.toString().orEmpty()) }
     var height by rememberSaveable { mutableStateOf(current.heightCm?.toString().orEmpty()) }
     var weight by rememberSaveable { mutableStateOf(current.weightKg?.toString().orEmpty()) }
-    val thisYear = Year.now(ZoneId.of("Asia/Singapore")).value
+    val thisYear = recordToday().year
     val badName = name.trim().length > 40 || name.any(Char::isISOControl)
     val badYear = year.isNotEmpty() && year.toIntOrNull() !in 1900..thisYear
     val badHeight = height.isNotEmpty() && height.toIntOrNull() !in 1..300

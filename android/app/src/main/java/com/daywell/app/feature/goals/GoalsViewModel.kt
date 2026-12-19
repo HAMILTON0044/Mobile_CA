@@ -6,10 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.daywell.app.R
 import com.daywell.app.core.model.RecordKind
 import com.daywell.app.core.network.RecordApi
+import com.daywell.app.core.recordToday
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.ZoneId
 
 internal class GoalsViewModel(private val api: GoalsApi, private val records: RecordApi) : ViewModel() {
     var goals by mutableStateOf<DailyGoals?>(null)
@@ -24,6 +25,7 @@ internal class GoalsViewModel(private val api: GoalsApi, private val records: Re
         private set
     var weekFailed by mutableStateOf(false)
         private set
+    private var weekJob: Job? = null
 
     fun edit(value: Boolean) {
         if (busy) return
@@ -33,24 +35,15 @@ internal class GoalsViewModel(private val api: GoalsApi, private val records: Re
 
     fun refresh() {
         if (busy || editing) return
-        busy = true
-        error = null
         weekFailed = false
-        viewModelScope.launch {
-            try {
-                goals = api.read().body() ?: error("Missing goals")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                error = R.string.goals_load_error
-            } finally {
-                busy = false
-            }
+        request(R.string.goals_load_error) {
+            goals = checkNotNull(api.read().body())
         }
+        // A failed activity query should not block editing daily targets.
         if (weekJob?.isActive == true) return
         weekJob = viewModelScope.launch {
             try {
-                week = loadWeek(records, LocalDate.now(ZoneId.of("Asia/Singapore")))
+                week = loadWeek(records, recordToday())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -60,23 +53,26 @@ internal class GoalsViewModel(private val api: GoalsApi, private val records: Re
         }
     }
 
-    private var weekJob: kotlinx.coroutines.Job? = null
+    fun save(value: DailyGoals) = request(R.string.profile_network) {
+        if (api.update(value).isSuccessful) {
+            goals = value
+            editing = false
+        } else {
+            error = R.string.profile_save_failed
+        }
+    }
 
-    fun save(value: DailyGoals) {
+    private fun request(failure: Int, block: suspend () -> Unit) {
         if (busy) return
         busy = true
         error = null
         viewModelScope.launch {
             try {
-                val response = api.update(value)
-                if (response.isSuccessful) {
-                    goals = value
-                    editing = false
-                } else error = R.string.profile_save_failed
+                block()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                error = R.string.profile_network
+                error = failure
             } finally {
                 busy = false
             }

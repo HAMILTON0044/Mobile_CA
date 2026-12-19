@@ -1,12 +1,27 @@
 package com.daywell.app.core.network
 
+import com.daywell.app.core.model.ApiError
 import com.daywell.app.feature.goals.GoalsApi
 import com.daywell.app.feature.profile.ProfileApi
+import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
+
+private val errorJson = Gson()
+
+/** Consume the error body once. Callers still fall back to the HTTP status for non-JSON responses. */
+internal fun Response<*>.apiError(): ApiError? = try {
+    errorBody()?.use { errorJson.fromJson(it.charStream(), ApiError::class.java) }
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
 
 /** @author A */
 internal class ApiClient(baseUrl: String) {

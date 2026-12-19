@@ -5,12 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.daywell.app.BuildConfig
 import com.daywell.app.R
-import com.daywell.app.core.model.ApiError
 import com.daywell.app.core.model.LoginRequest
 import com.daywell.app.core.model.LoginResponse
 import com.daywell.app.core.network.ApiClient
 import com.daywell.app.core.network.SessionApis
-import com.google.gson.Gson
+import com.daywell.app.core.network.apiError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,9 +82,7 @@ internal class AuthViewModel(app: Application) : AndroidViewModel(app) {
             }
             val body = response?.body()
             if (response?.isSuccessful != true || body == null || !body.isUsable()) {
-                val code = response?.errorBody()?.use { error ->
-                    attempt { Gson().fromJson(error.charStream(), ApiError::class.java)?.code }
-                }
+                val code = response?.apiError()?.code
                 val message = when {
                     code == "unknown_email" -> R.string.auth_unknown
                     code == "wrong_password" -> R.string.auth_wrong

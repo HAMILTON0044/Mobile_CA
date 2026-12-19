@@ -34,45 +34,41 @@ import com.daywell.app.R
 @Composable
 internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boolean) -> Unit) {
     var register by rememberSaveable { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     // Keep secrets out of the Activity saved state.
-    var password by remember { mutableStateOf("") }
+    val password = remember { PasswordInput() }
+    val confirm = remember { PasswordInput() }
     var visible by remember { mutableStateOf(false) }
     var submitted by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Int?>(null) }
-    var passwordRejected by remember { mutableStateOf(false) }
-    var confirmRejected by remember { mutableStateOf(false) }
     var dismissed by remember(state) { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val enabled = !state.submitting && state.message != R.string.auth_no_server
     val toggle = {
         register = !register
-        password = ""
-        confirm = ""
+        password.update("")
+        confirm.update("")
         visible = false
         dismissed = true
         submitted = false
-        passwordRejected = false
-        confirmRejected = false
         notice = null
         focus.clearFocus()
     }
     androidx.activity.compose.BackHandler(enabled = register) { if (enabled) toggle() }
     val message = state.message?.takeUnless { dismissed }
     val emailProblem = emailIssue(email)
-    val passwordProblem = passwordIssue(password, register)
+    val passwordProblem = passwordIssue(password.value, register)
     val emailError = when (message) {
         R.string.auth_unknown, R.string.auth_taken, R.string.auth_email_format -> message
         else -> if (notice == R.string.auth_paste_invalid) notice else emailProblem.takeIf { submitted }
     }
     val passwordError = when (message) {
         R.string.auth_wrong, R.string.auth_password_check -> message
-        else -> if (passwordRejected) R.string.auth_password_check else passwordProblem.takeIf { submitted }
+        else -> if (password.rejected) R.string.auth_password_check else passwordProblem.takeIf { submitted }
     }
     val confirmError = when {
-        confirmRejected -> R.string.auth_password_check
-        submitted && confirm != password -> R.string.auth_mismatch
+        confirm.rejected -> R.string.auth_password_check
+        submitted && confirm.value != password.value -> R.string.auth_mismatch
         else -> null
     }
     val submit = {
@@ -80,10 +76,10 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
             submitted = true
             visible = false
             focus.clearFocus()
-            if (emailProblem == null && passwordProblem == null && (!register || confirm == password)) {
+            if (emailProblem == null && passwordProblem == null && (!register || confirm.value == password.value)) {
                 dismissed = false
                 notice = null
-                onLogin(email, password, register)
+                onLogin(email, password.value, register)
             }
         }
     }
@@ -125,45 +121,15 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = password,
-            onValueChange = {
-                passwordRejected = it.hasLineBreakOrTab()
-                password = if (passwordRejected) "" else it
-                dismissed = true
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.auth_password)) },
-            singleLine = true,
-            enabled = enabled,
-            isError = passwordError != null,
-            supportingText = fieldMessage(passwordError),
-            shape = MaterialTheme.shapes.medium,
-            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (register) ImeAction.Next else ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { submit() }),
-            trailingIcon = {
-                TextButton(onClick = { visible = !visible }, enabled = enabled) {
-                    Text(stringResource(if (visible) R.string.auth_hide else R.string.auth_show))
-                }
-            },
+        PasswordField(
+            password, R.string.auth_password, passwordError, enabled, submit,
+            onEdit = { dismissed = true },
+            next = register, visible = visible, onToggle = { visible = !visible },
         )
         if (register) {
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = confirm, onValueChange = {
-                    confirmRejected = it.hasLineBreakOrTab()
-                    confirm = if (confirmRejected) "" else it
-                    dismissed = true
-                },
-                modifier = Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
-                label = { Text(stringResource(R.string.auth_confirm)) },
-                isError = confirmError != null, shape = MaterialTheme.shapes.medium,
-                supportingText = fieldMessage(confirmError),
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-            )
+            PasswordField(confirm, R.string.auth_confirm, confirmError, enabled, submit,
+                onEdit = { dismissed = true })
         }
         if (message != null && message != emailError && message != passwordError) {
             Spacer(Modifier.height(12.dp))
@@ -188,6 +154,46 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
             Text(stringResource(if (register) R.string.auth_return else R.string.auth_register))
         }
     }
+}
+
+private class PasswordInput {
+    var value by mutableStateOf("")
+        private set
+    var rejected by mutableStateOf(false)
+        private set
+
+    fun update(text: String) {
+        rejected = text.hasLineBreakOrTab()
+        value = if (rejected) "" else text
+    }
+}
+
+@Composable
+private fun PasswordField(
+    input: PasswordInput, label: Int, error: Int?, enabled: Boolean,
+    submit: () -> Unit, onEdit: () -> Unit, next: Boolean = false,
+    visible: Boolean = false, onToggle: (() -> Unit)? = null,
+) {
+    OutlinedTextField(
+        value = input.value,
+        onValueChange = { input.update(it); onEdit() },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(label)) },
+        singleLine = true,
+        enabled = enabled,
+        isError = error != null,
+        supportingText = fieldMessage(error),
+        shape = MaterialTheme.shapes.medium,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password,
+            imeAction = if (next) ImeAction.Next else ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { submit() }),
+        trailingIcon = if (onToggle == null) null else ({
+            TextButton(onClick = onToggle, enabled = enabled) {
+                Text(stringResource(if (visible) R.string.auth_hide else R.string.auth_show))
+            }
+        }),
+    )
 }
 
 private fun fieldMessage(id: Int?): (@Composable () -> Unit)? {
