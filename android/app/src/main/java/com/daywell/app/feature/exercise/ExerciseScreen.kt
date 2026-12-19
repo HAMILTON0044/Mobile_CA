@@ -1,6 +1,7 @@
 package com.daywell.app.feature.exercise
 
 import android.app.DatePickerDialog
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -45,14 +46,43 @@ fun ExerciseScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     var confirm by rememberSaveable { mutableStateOf(false) }
     val editingExisting = state.editing && state.record != null
-    val back: () -> Unit = {
+    val context = LocalContext.current
+    var discard by rememberSaveable { mutableStateOf<String?>(null) }
+    val leave: () -> Unit = {
         if (!state.busy) {
             if (editingExisting) vm.cancelEdit() else onBack()
         }
     }
+    val back: () -> Unit = {
+        if (vm.hasChanges()) discard = "back" else leave()
+    }
+    if (discard != null) {
+        AlertDialog(
+            onDismissRequest = { discard = null },
+            title = { Text(stringResource(R.string.ex_discard_title)) },
+            text = { Text(stringResource(R.string.ex_discard_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val destination = discard
+                    discard = null
+                    when (destination) {
+                        "history" -> onHistory?.invoke()
+                        "reload" -> vm.load()
+                        else -> leave()
+                    }
+                }) { Text(stringResource(R.string.ex_discard), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                Button(onClick = { discard = null }) { Text(stringResource(R.string.ex_keep)) }
+            }
+        )
+    }
     BackHandler { back() }
     LaunchedEffect(state.saved) {
-        if (state.saved) onSaved()
+        if (state.saved) {
+            Toast.makeText(context, if (state.editing) R.string.ex_saved else R.string.ex_removed, Toast.LENGTH_SHORT).show()
+            onSaved()
+        }
     }
 
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp)) {
@@ -60,7 +90,9 @@ fun ExerciseScreen(
             TextButton(onClick = back, enabled = !state.busy) { Text(stringResource(R.string.back)) }
             Spacer(Modifier.weight(1f))
             if (onHistory != null) {
-                TextButton(onClick = onHistory, enabled = !state.busy) { Text(stringResource(R.string.ex_history)) }
+                TextButton(onClick = {
+                    if (vm.hasChanges()) discard = "history" else onHistory()
+                }, enabled = !state.busy) { Text(stringResource(R.string.ex_history)) }
             }
         }
         val title = when {
@@ -87,7 +119,9 @@ fun ExerciseScreen(
                     if (problem == Problem.MISSING || (problem == Problem.CONFLICT && recordId == null)) {
                         TextButton(onClick = onSaved) { Text(stringResource(R.string.ex_return)) }
                     } else if (recordId != null && (problem == Problem.CONFLICT || state.record == null)) {
-                        TextButton(onClick = vm::load) { Text(stringResource(R.string.ex_reload)) }
+                        TextButton(onClick = {
+                            if (vm.hasChanges()) discard = "reload" else vm.load()
+                        }) { Text(stringResource(R.string.ex_reload)) }
                     }
                 }
             }
@@ -100,7 +134,7 @@ fun ExerciseScreen(
             ) {
                 val enabled = !state.busy && problem != Problem.CONFLICT
                 if (state.editing) {
-                    ExerciseFields(state.form, state.validate, !state.busy, vm::change)
+                    ExerciseFields(state.form, state.validate, enabled, vm::change)
                     Button(onClick = vm::save, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Text(stringResource(if (recordId == null) R.string.ex_save else R.string.ex_changes))
                     }
@@ -157,16 +191,29 @@ private fun ExerciseFields(form: ExerciseForm, validate: Boolean, enabled: Boole
             TextButton(enabled = enabled, onClick = {
                 DatePickerDialog(context, { _, year, month, date ->
                     change(form.copy(day = LocalDate.of(year, month + 1, date)))
-                }, day.year, day.monthValue - 1, day.dayOfMonth).show()
+                }, day.year, day.monthValue - 1, day.dayOfMonth).apply {
+                    datePicker.maxDate = exerciseToday().atStartOfDay(java.time.ZoneId.systemDefault())
+                        .toInstant().toEpochMilli()
+                }.show()
             }) { Text(stringResource(R.string.ex_change_date)) }
         }
     }
+    if (day.isAfter(exerciseToday())) {
+        Text(stringResource(R.string.ex_future), color = MaterialTheme.colorScheme.error)
+    }
     val activityError = (validate || form.activity.isNotEmpty()) && !form.activityValid
+    Text(stringResource(R.string.ex_activity), style = MaterialTheme.typography.titleMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (name in androidx.compose.ui.res.stringArrayResource(R.array.ex_choices)) {
+            FilterChip(selected = form.activity == name, enabled = enabled,
+                onClick = { change(form.copy(activity = name)) }, label = { Text(name) })
+        }
+    }
     OutlinedTextField(
         value = form.activity, onValueChange = { change(form.copy(activity = it)) },
-        label = { Text(stringResource(R.string.ex_activity)) },
+        label = { Text(stringResource(R.string.ex_custom)) },
         placeholder = { Text(stringResource(R.string.ex_example)) },
-        modifier = Modifier.fillMaxWidth().testTag("activity"), singleLine = true, enabled = enabled,
+        modifier = Modifier.fillMaxWidth().testTag("activity"), enabled = enabled,
         isError = activityError, supportingText = {
             Text(if (activityError) stringResource(R.string.ex_activity_error)
                 else stringResource(R.string.ex_counter, form.activity.trim().characters(), 60))
@@ -177,6 +224,7 @@ private fun ExerciseFields(form: ExerciseForm, validate: Boolean, enabled: Boole
         value = form.minutes, onValueChange = { change(form.copy(minutes = it)) },
         modifier = Modifier.fillMaxWidth().testTag("minutes"), singleLine = true, enabled = enabled,
         label = { Text(stringResource(R.string.ex_duration)) },
+        trailingIcon = { DurationPicker(form.minutes, enabled) { change(form.copy(minutes = it)) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         isError = timeError, supportingText = if (timeError) {{ Text(stringResource(R.string.ex_time_error)) }} else null
     )
@@ -192,7 +240,7 @@ private fun ExerciseFields(form: ExerciseForm, validate: Boolean, enabled: Boole
     OutlinedTextField(
         value = form.note, onValueChange = { change(form.copy(note = it)) },
         label = { Text(stringResource(R.string.ex_note)) },
-        modifier = Modifier.fillMaxWidth().testTag("note"), minLines = 3, maxLines = 5, enabled = enabled,
+        modifier = Modifier.fillMaxWidth().testTag("note"), minLines = 2, maxLines = 5, enabled = enabled,
         isError = !form.noteValid, supportingText = {
             Text(if (!form.noteValid) stringResource(R.string.ex_note_error)
                 else stringResource(R.string.ex_counter, form.note.characters(), 300))

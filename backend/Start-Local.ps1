@@ -94,6 +94,8 @@ GRANT CREATE, REFERENCES, SELECT, INSERT, UPDATE, DELETE ON daywell.* TO 'daywel
     dotnet $dll --init
     if ($LASTEXITCODE) { throw 'Auth schema initialization failed.' }
     $env:Jwt__Key = Get-DayWellSecret jwt
+    # The loopback demo can label the exact field. Shared deployments default to generic errors.
+    $env:Auth__DetailedErrors = 'true'
     Remove-Item Env:Demo__alice,Env:Demo__bob -ErrorAction SilentlyContinue
     $api = Start-Process dotnet -ArgumentList """$dll"" --urls $base" -PassThru -WindowStyle Hidden -WorkingDirectory $project -RedirectStandardOutput "$local/api.log" -RedirectStandardError "$local/api-error.log"
     $deadline = [datetime]::Now.AddSeconds(20)
@@ -128,6 +130,6 @@ GRANT CREATE, REFERENCES, SELECT, INSERT, UPDATE, DELETE ON daywell.* TO 'daywel
         $env:MYSQL_PWD = Get-DayWellSecret root
         & $admin --no-defaults '--host=127.0.0.1' "-P$port" -uroot shutdown
     }
-    Remove-Item Env:MYSQL_PWD,Env:Jwt__Key,Env:ConnectionStrings__DayWell,Env:Demo__alice,Env:Demo__bob -ErrorAction SilentlyContinue
+    Remove-Item Env:MYSQL_PWD,Env:Jwt__Key,Env:Auth__DetailedErrors,Env:ConnectionStrings__DayWell,Env:Demo__alice,Env:Demo__bob -ErrorAction SilentlyContinue
     if (Test-Path $init) { Remove-Item -LiteralPath $init }
 }

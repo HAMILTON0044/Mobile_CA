@@ -22,7 +22,11 @@ function Invoke-AuthCheck($route, $expected, $token = '', $email = '', $password
     }
 }
 $null = Invoke-AuthCheck me 401
-$address = "test-$([guid]::NewGuid())@example.com"
+$address = "test+$([guid]::NewGuid())@demo.example.com"
+foreach ($bad in 'missing-at', 'a@local', 'a..b@example.com', 'a@-demo.com', "a@example.com`nextra") {
+    if ((Invoke-AuthCheck register 400 '' $bad $Alice).code -ne 'invalid_email') { throw 'Invalid address accepted.' }
+}
+if ((Invoke-AuthCheck login 401 '' $address $Alice).code -ne 'unknown_email') { throw 'Unknown email not identified.' }
 $null = Invoke-AuthCheck register 400 '' $address 'short'
 $newUser = Invoke-AuthCheck register 200 '' $address $Alice
 $null = Invoke-AuthCheck register 409 '' $address $Bob
@@ -31,7 +35,7 @@ $null = Invoke-AuthCheck logout 204 $newUser.accessToken
 $again = Invoke-AuthCheck login 200 '' $address $Alice
 $null = Invoke-AuthCheck logout 204 $again.accessToken
 $null = Invoke-AuthCheck login 400
-$null = Invoke-AuthCheck login 401 '' 'alice@example.com' 'incorrect'
+if ((Invoke-AuthCheck login 401 '' 'alice@example.com' 'incorrect').code -ne 'wrong_password') { throw 'Wrong password not identified.' }
 $a = Invoke-AuthCheck login 200 '' ' Alice@example.com ' $Alice
 $b = Invoke-AuthCheck login 200 '' 'bob@example.com' $Bob
 $otherDevice = Invoke-AuthCheck login 200 '' 'alice@example.com' $Alice

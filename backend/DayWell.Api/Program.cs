@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using DayWell.Auth;
@@ -81,15 +81,28 @@ api.MapPost("/auth/register", (LoginRequest request, AuthStore store, HttpContex
 // Author: A
 async Task<IResult> Authenticate(LoginRequest request, AuthStore store, HttpContext ctx, CancellationToken ct, bool register)
 {
-    var email = request.Email?.Trim().ToLowerInvariant();
-    if (email is not { Length: > 0 and <= 254 } || !new EmailAddressAttribute().IsValid(email)
-        || request.Password is not { Length: > 0 and <= 256 })
-        return Error(ctx, 400, "invalid_input", "Enter your email and password.");
+    var address = request.Email?.Trim();
+    if (address is not { Length: > 0 and <= 254 } || address.IndexOf('@') is < 1 or > 64
+        || !Regex.IsMatch(address, @"\A[A-Za-z0-9_+%-]+(?:\.[A-Za-z0-9_+%-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}\z", RegexOptions.NonBacktracking))
+        return Error(ctx, 400, "invalid_email", "Enter an email like name@example.com.");
+    var email = address.ToLowerInvariant();
+    if (request.Password is not { Length: > 0 and <= 256 } || request.Password.IndexOfAny(['\r', '\n', '\t']) >= 0)
+        return Error(ctx, 400, "invalid_password", "Enter a single-line password of up to 256 characters.");
 
     if (register && (request.Password.Length < 8 || string.IsNullOrWhiteSpace(request.Password)))
         return Error(ctx, 400, "invalid_password", "Use at least 8 characters.");
-    var id = register ? await store.RegisterAsync(email, request.Password, ct)
-                      : await store.VerifyAsync(email, request.Password, ct);
+    long? id;
+    if (register)
+        id = await store.RegisterAsync(email, request.Password, ct);
+    else
+    {
+        var result = await store.VerifyAsync(email, request.Password, ct);
+        id = result.UserId;
+        if (id is null && app.Configuration.GetValue<bool>("Auth:DetailedErrors"))
+            return result.KnownEmail
+                ? Error(ctx, 401, "wrong_password", "Incorrect password.")
+                : Error(ctx, 401, "unknown_email", "Email not registered.");
+    }
     if (register && id is null)
         return Error(ctx, 409, "email_taken", "Email already registered.");
     if (id is null)

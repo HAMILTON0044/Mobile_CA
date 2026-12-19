@@ -6,24 +6,19 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.daywell.app.R
-import com.daywell.app.feature.goals.DailyGoals
-import com.daywell.app.feature.goals.GoalsApi
 import com.google.gson.JsonParseException
 import kotlinx.coroutines.launch
 import retrofit2.Response
 import java.io.IOException
 
 /** @author A */
-internal enum class ProfilePanel { Overview, Details, Goals, OtherSessions }
+internal enum class ProfilePanel { Overview, Details, OtherSessions }
 
 /** Scoped to the profile back stack entry and its signed-in client. @author A */
 internal class ProfileViewModel(
     private val profileApi: ProfileApi,
-    private val goalsApi: GoalsApi,
 ) : ViewModel() {
     var profile by mutableStateOf<Profile?>(null)
-        private set
-    var goals by mutableStateOf<DailyGoals?>(null)
         private set
     var panel by mutableStateOf(ProfilePanel.Overview)
         private set
@@ -42,16 +37,11 @@ internal class ProfileViewModel(
 
     fun reload() = request {
         profile = profileApi.read().body()
-        goals = goalsApi.read().body()
-        if (profile == null || goals == null) error = R.string.profile_load_failed
+        if (profile == null) error = R.string.profile_load_failed
     }
 
     fun save(fields: ProfileFields) = save({ profileApi.update(fields) }) {
         profile = profile?.copy(details = fields)
-    }
-
-    fun saveGoals(value: DailyGoals) = save({ goalsApi.update(value) }) {
-        goals = value
     }
 
     fun signOutOthers() = save({ profileApi.signOutOthers() }) {

@@ -5,10 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.daywell.app.BuildConfig
 import com.daywell.app.R
+import com.daywell.app.core.model.ApiError
 import com.daywell.app.core.model.LoginRequest
 import com.daywell.app.core.model.LoginResponse
 import com.daywell.app.core.network.ApiClient
 import com.daywell.app.core.network.SessionApis
+import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -81,12 +83,19 @@ internal class AuthViewModel(app: Application) : AndroidViewModel(app) {
             }
             val body = response?.body()
             if (response?.isSuccessful != true || body == null || !body.isUsable()) {
-                val message = when (response?.code()) {
-                    400 -> R.string.auth_input
-                    401 -> R.string.auth_credentials
-                    409 -> R.string.auth_taken
-                    429 -> R.string.auth_rate
-                    else -> R.string.auth_network
+                val code = response?.errorBody()?.use { error ->
+                    attempt { Gson().fromJson(error.charStream(), ApiError::class.java)?.code }
+                }
+                val message = when {
+                    code == "unknown_email" -> R.string.auth_unknown
+                    code == "wrong_password" -> R.string.auth_wrong
+                    code == "invalid_email" -> R.string.auth_email_format
+                    code == "invalid_password" -> R.string.auth_password_check
+                    response?.code() == 401 -> R.string.auth_credentials
+                    response?.code() == 409 -> R.string.auth_taken
+                    response?.code() == 429 -> R.string.auth_rate
+                    response == null -> R.string.auth_network
+                    else -> R.string.auth_service
                 }
                 current.value = AuthState.Login(message)
                 return@launch

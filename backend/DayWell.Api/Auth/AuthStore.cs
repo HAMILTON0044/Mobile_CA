@@ -49,7 +49,7 @@ internal sealed class AuthStore(MySqlDataSource db, IPasswordHasher<string> hash
         catch (MySqlException e) when (e.Number == 1062) { return null; }
     }
 
-    public async Task<long?> VerifyAsync(string email, string password, CancellationToken ct)
+    public async Task<(long? UserId, bool KnownEmail)> VerifyAsync(string email, string password, CancellationToken ct)
     {
         long? id = null;
         var hash = dummyHash;
@@ -65,7 +65,7 @@ internal sealed class AuthStore(MySqlDataSource db, IPasswordHasher<string> hash
             }
         }
         var result = hasher.VerifyHashedPassword(email, hash, password);
-        return result == PasswordVerificationResult.Failed ? null : id;
+        return (result == PasswordVerificationResult.Failed ? null : id, id.HasValue);
     }
 
     public async Task CreateSessionAsync(string session, long user, DateTime expires, CancellationToken ct)

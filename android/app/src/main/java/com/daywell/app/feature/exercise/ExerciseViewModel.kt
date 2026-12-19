@@ -34,6 +34,12 @@ internal class ExerciseViewModel(private val api: RecordApi, private val id: Lon
     private val mutable = MutableStateFlow(ExerciseState(editing = id == null))
     val state = mutable.asStateFlow()
     private var pending: CreateRecordRequest? = null
+    private val initialForm = mutable.value.form
+
+    fun hasChanges(): Boolean {
+        val current = mutable.value
+        return current.editing && current.form != (current.record?.let { ExerciseForm(it) } ?: initialForm)
+    }
 
     init {
         if (id != null) load()

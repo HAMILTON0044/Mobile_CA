@@ -17,12 +17,13 @@ import com.daywell.app.R
 import com.daywell.app.core.model.RecordKind
 import com.daywell.app.core.model.WellnessRecord
 import com.daywell.app.core.network.RecordApi
+import com.daywell.app.feature.goals.GoalsApi
 import com.daywell.app.navigation.LocalRecordApi
 import kotlinx.coroutines.CancellationException
 
 /** @author C. Scoped to the signed-in user's graph, including the nested detail screens. */
 @Composable
-internal fun ExerciseNavigation(onBack: () -> Unit) {
+internal fun ExerciseNavigation(onBack: () -> Unit, goals: GoalsApi? = null) {
     val api = LocalRecordApi.current
     val nav = rememberNavController()
     val showList: () -> Unit = {
@@ -36,7 +37,7 @@ internal fun ExerciseNavigation(onBack: () -> Unit) {
             )
         }
         composable("records") {
-            ExerciseList(api, onBack, { nav.navigate("new") }, { nav.navigate("detail/$it") })
+            ExerciseList(api, goals, onBack, { nav.navigate("new") }, { nav.navigate("detail/$it") })
         }
         composable("detail/{id}") { entry ->
             ExerciseScreen(
@@ -50,57 +51,78 @@ internal fun ExerciseNavigation(onBack: () -> Unit) {
 
 /** @author C. Exercise-only list; the shared history can also open ExerciseScreen by record ID. */
 @Composable
-private fun ExerciseList(api: RecordApi, back: () -> Unit, add: () -> Unit, open: (Long) -> Unit) {
+private fun ExerciseList(api: RecordApi, goals: GoalsApi?, back: () -> Unit, add: () -> Unit, open: (Long) -> Unit) {
     var rows by remember { mutableStateOf<List<WellnessRecord>?>(null) }
     var error by remember { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
 
-    // The signed-in graph already owns this client's lifetime. Only explicit reloads repeat the query.
+    var target by remember(refresh) { mutableStateOf<Int?>(null) }
+    var goalLoaded by remember(refresh) { mutableStateOf(false) }
+    // The signed-in graph owns the Retrofit proxy. Only reload on entry or explicit refresh.
     LaunchedEffect(refresh) {
-        error = 0
-        rows = null
         try {
-            val all = mutableListOf<WellnessRecord>()
-            var cursor: String? = null
-            val seen = mutableSetOf<String>()
-            do {
-                val response = api.listRecords(kind = RecordKind.EXERCISE, cursor = cursor, limit = 100)
-                if (response.code() == 401) {
-                    error = R.string.ex_session
-                    return@LaunchedEffect
-                }
-                check(response.isSuccessful)
-                val page = requireNotNull(response.body())
-                all.addAll(page.items)
-                cursor = page.nextCursor
-                check(cursor == null || seen.add(cursor))
-            } while (cursor != null)
-            rows = all
+            goals?.read()?.body()?.let {
+                target = it.exerciseMin
+                goalLoaded = true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: java.io.IOException) {
+            // Keep the log usable when goals are unavailable.
+        } catch (_: com.google.gson.JsonParseException) {
+            // A malformed goal must not prevent viewing records.
+        }
+    }
+    var cursor by remember(refresh) { mutableStateOf<String?>(null) }
+    var pageRequest by remember(refresh) { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(refresh, pageRequest) {
+        loading = true
+        error = 0
+        if (cursor == null) rows = null
+        try {
+            val response = api.listRecords(kind = RecordKind.EXERCISE, cursor = cursor, limit = 30)
+            if (response.code() == 401) {
+                error = R.string.ex_session
+                return@LaunchedEffect
+            }
+            check(response.isSuccessful)
+            val page = requireNotNull(response.body())
+            check(page.nextCursor == null || page.nextCursor != cursor)
+            rows = (rows.orEmpty() + page.items).distinctBy { it.id }
+            cursor = page.nextCursor
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             error = R.string.ex_network
+        } finally {
+            loading = false
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = back) { Text(stringResource(R.string.back)) }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.ex_reload)) }
+            TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.ex_reload)) }
         }
         Text(stringResource(R.string.ex_history), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
         val listModifier = if (rows == null) Modifier else Modifier.testTag("recordsReady")
+        val incompleteDay = rows?.lastOrNull()?.recordDay?.takeIf { cursor != null }
+        val today = exerciseToday().toString()
+        val groups = remember(rows) { rows.orEmpty().groupBy { it.recordDay } }
         LazyColumn(listModifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (rows != null && (incompleteDay == null || incompleteDay < today)) {
+                item { ExerciseProgress(groups[today].orEmpty().sumOf { it.durationMin }, target, goalLoaded) }
+            }
             when {
-                error != 0 -> item { Text(stringResource(error), color = MaterialTheme.colorScheme.error) }
-                rows == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                rows.isNullOrEmpty() -> item { Text(stringResource(R.string.ex_empty)) }
-                else -> rows.orEmpty().groupBy { it.recordDay }.forEach { (day, group) ->
+                rows == null -> Unit
+                rows.isNullOrEmpty() -> item { Text(stringResource(R.string.ex_empty), Modifier.padding(vertical = 16.dp)) }
+                else -> groups.forEach { (day, group) ->
                     item {
                         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                             Text(day, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Text(stringResource(R.string.ex_minutes, group.sumOf { it.durationMin }),
+                            if (day != incompleteDay) Text(stringResource(R.string.ex_minutes, group.sumOf { it.durationMin }),
                                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -115,9 +137,35 @@ private fun ExerciseList(api: RecordApi, back: () -> Unit, add: () -> Unit, open
                     }
                 }
             }
+            if (error != 0) item { Text(stringResource(error), color = MaterialTheme.colorScheme.error) }
+            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            else if (cursor != null) item {
+                TextButton(onClick = { pageRequest++ }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (error == 0) R.string.ex_more else R.string.ex_reload))
+                }
+            }
         }
         Button(onClick = add, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp)) {
             Text(stringResource(R.string.ex_add))
+        }
+    }
+}
+
+@Composable
+private fun ExerciseProgress(total: Int, target: Int?, goalLoaded: Boolean) {
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.ex_goal), style = MaterialTheme.typography.titleMedium)
+            if (target != null && target > 0) {
+                Text(stringResource(R.string.ex_progress, total, target), style = MaterialTheme.typography.headlineMedium)
+                LinearProgressIndicator(progress = { (total.toFloat() / target).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(8.dp))
+                Text(if (total >= target) stringResource(R.string.ex_reached)
+                    else stringResource(R.string.ex_remaining, target - total))
+            } else {
+                Text(stringResource(R.string.ex_minutes, total), style = MaterialTheme.typography.headlineMedium)
+                if (goalLoaded) Text(stringResource(R.string.ex_no_goal))
+            }
         }
     }
 }

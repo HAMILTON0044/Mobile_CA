@@ -1,6 +1,5 @@
 package com.daywell.app.feature.auth
 
-import android.util.Patterns
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +39,10 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
     // Keep secrets out of the Activity saved state.
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
-    var invalid by remember { mutableStateOf(false) }
+    var submitted by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<Int?>(null) }
+    var passwordRejected by remember { mutableStateOf(false) }
+    var confirmRejected by remember { mutableStateOf(false) }
     var dismissed by remember(state) { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val enabled = !state.submitting && state.message != R.string.auth_no_server
@@ -49,23 +52,38 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
         confirm = ""
         visible = false
         dismissed = true
-        invalid = false
+        submitted = false
+        passwordRejected = false
+        confirmRejected = false
+        notice = null
         focus.clearFocus()
     }
     androidx.activity.compose.BackHandler(enabled = register) { if (enabled) toggle() }
-    val problem = when {
-        !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || password.isEmpty() -> R.string.auth_input
-        register && (password.length < 8 || password.isBlank()) -> R.string.auth_short
-        register && confirm != password -> R.string.auth_mismatch
+    val message = state.message?.takeUnless { dismissed }
+    val emailProblem = emailIssue(email)
+    val passwordProblem = passwordIssue(password, register)
+    val emailError = when (message) {
+        R.string.auth_unknown, R.string.auth_taken, R.string.auth_email_format -> message
+        else -> if (notice == R.string.auth_paste_invalid) notice else emailProblem.takeIf { submitted }
+    }
+    val passwordError = when (message) {
+        R.string.auth_wrong, R.string.auth_password_check -> message
+        else -> if (passwordRejected) R.string.auth_password_check else passwordProblem.takeIf { submitted }
+    }
+    val confirmError = when {
+        confirmRejected -> R.string.auth_password_check
+        submitted && confirm != password -> R.string.auth_mismatch
         else -> null
     }
     val submit = {
         if (enabled) {
-            invalid = problem != null
-            if (!invalid) {
-                visible = false
-                focus.clearFocus()
-                onLogin(email.trim(), password, register)
+            submitted = true
+            visible = false
+            focus.clearFocus()
+            if (emailProblem == null && passwordProblem == null && (!register || confirm == password)) {
+                dismissed = false
+                notice = null
+                onLogin(email, password, register)
             }
         }
     }
@@ -81,24 +99,45 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(
             value = email,
-            onValueChange = { email = it.take(254); invalid = false; dismissed = true },
+            onValueChange = {
+                val input = emailInput(it)
+                email = input.value
+                notice = input.notice
+                dismissed = true
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.auth_email)) },
-            singleLine = true,
+            // Soft-wrap long addresses. emailInput handles actual line breaks before display.
             enabled = enabled,
-            isError = invalid && !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches(),
+            isError = emailError != null,
+            supportingText = fieldMessage(emailError ?: notice),
+            trailingIcon = if (email.isEmpty()) null else ({
+                val clearLabel = stringResource(R.string.auth_clear)
+                IconButton(enabled = enabled, onClick = {
+                    email = ""
+                    notice = null
+                    dismissed = true
+                }, modifier = Modifier.semantics { contentDescription = clearLabel }) {
+                    Text("×", style = MaterialTheme.typography.headlineSmall)
+                }
+            }),
             shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = password,
-            onValueChange = { if (it.length <= 256) password = it; invalid = false; dismissed = true },
+            onValueChange = {
+                passwordRejected = it.hasLineBreakOrTab()
+                password = if (passwordRejected) "" else it
+                dismissed = true
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.auth_password)) },
             singleLine = true,
             enabled = enabled,
-            isError = invalid && password.isEmpty(),
+            isError = passwordError != null,
+            supportingText = fieldMessage(passwordError),
             shape = MaterialTheme.shapes.medium,
             visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (register) ImeAction.Next else ImeAction.Done),
@@ -112,17 +151,21 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
         if (register) {
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
-                value = confirm, onValueChange = { confirm = it; invalid = false; dismissed = true },
+                value = confirm, onValueChange = {
+                    confirmRejected = it.hasLineBreakOrTab()
+                    confirm = if (confirmRejected) "" else it
+                    dismissed = true
+                },
                 modifier = Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
                 label = { Text(stringResource(R.string.auth_confirm)) },
-                isError = invalid && confirm != password, shape = MaterialTheme.shapes.medium,
+                isError = confirmError != null, shape = MaterialTheme.shapes.medium,
+                supportingText = fieldMessage(confirmError),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
             )
         }
-        val message = if (invalid) problem else state.message?.takeUnless { dismissed }
-        if (message != null) {
+        if (message != null && message != emailError && message != passwordError) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(message), color = colors.error, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -134,6 +177,7 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
                 Spacer(Modifier.width(10.dp))
             }
             Text(stringResource(when {
+                state.submitting && register -> R.string.auth_creating
                 state.submitting -> R.string.auth_submitting
                 register -> R.string.auth_register
                 else -> R.string.auth_submit
@@ -144,6 +188,11 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
             Text(stringResource(if (register) R.string.auth_return else R.string.auth_register))
         }
     }
+}
+
+private fun fieldMessage(id: Int?): (@Composable () -> Unit)? {
+    if (id == null) return null
+    return { Text(stringResource(id), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
 }
 
 /** @author A */

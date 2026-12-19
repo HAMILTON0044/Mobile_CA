@@ -27,7 +27,7 @@
     <string name="profile_height_error">Enter 1–300 cm.</string>
     <string name="profile_weight_error">Use 1–999.9 kg, with at most one decimal place.</string>
     <string name="profile_name_error">Use up to 40 characters.</string>
-    <string name="profile_load_failed">Couldn’t load your profile or goals. Try again.</string>
+    <string name="profile_load_failed">Couldn’t load your profile. Try again.</string>
     <string name="profile_save_failed">Couldn’t save your changes. Try again.</string>
     <string name="profile_network">Check your connection and try again.</string>
     <string name="profile_invalid">Check the values and try again.</string>

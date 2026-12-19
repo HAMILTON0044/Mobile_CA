@@ -32,4 +32,30 @@
     <string name="ex_history">My exercises</string>
     <string name="ex_counter">%1$d / %2$d</string>
     <string name="ex_empty">No exercises yet. Add your first activity below.</string>
+    <string-array name="ex_choices">
+        <item>Walking</item>
+        <item>Running</item>
+        <item>Cycling</item>
+        <item>Swimming</item>
+    </string-array>
+    <string name="ex_custom">Activity name</string>
+    <string name="ex_hm">Hr / min</string>
+    <string name="ex_future">Choose today or an earlier date.</string>
+    <string name="ex_discard_title">Discard changes?</string>
+    <string name="ex_discard_body">Your unsaved exercise details will be lost.</string>
+    <string name="ex_discard">Discard</string>
+    <string name="ex_keep">Keep editing</string>
+    <string name="ex_saved">Exercise saved</string>
+    <string name="ex_removed">Exercise deleted</string>
+    <string name="ex_duration_title">Duration</string>
+    <string name="ex_hours">Hours</string>
+    <string name="ex_mins">Minutes</string>
+    <string name="ex_apply">Apply</string>
+    <string name="ex_duration_error">Choose between 1 minute and 24 hours.</string>
+    <string name="ex_goal">Today’s exercise</string>
+    <string name="ex_progress">%1$d / %2$d min</string>
+    <string name="ex_remaining">%1$d min to go</string>
+    <string name="ex_reached">Daily goal reached</string>
+    <string name="ex_no_goal">Set a daily target in Goals</string>
+    <string name="ex_more">Load more</string>
 </resources>

@@ -2,7 +2,7 @@
 
 DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目标是在同一个 Android 应用中完成登录、记录增删改查、退出和账号数据隔离。Chatbot 和 Agentic AI 留到后续阶段。
 
-**A 模块已接通 Android → ASP.NET Core 10 → MySQL 8。** 登录后从底栏 **Profile** 编辑资料和每日目标。Home、Sleep、Exercise 和 History 仍为预览。首页和个人中心的 **Sign out** 都会撤销当前会话。
+**A 模块已接通 Android → ASP.NET Core 10 → MySQL 8。** 登录后从底栏 **Profile** 编辑资料，从 **Goals** 管理每日目标。中央加号可进入运动录入和睡眠预览。首页和个人中心的 **Sign out** 都会撤销当前会话。
 
 | 成员 | 从这里开始 | 主要交付 | 建议分支 |
 | --- | --- | --- | --- |
@@ -81,7 +81,9 @@ Android 的 [AuthTest](android/app/src/test/java/com/daywell/app/AuthTest.kt) �
 
 ### A · 认证与会话
 
-- [AuthViewModel](android/app/src/main/java/com/daywell/app/feature/auth/AuthViewModel.kt) 管理登录、启动恢复、失效和退出。Android Keystore 保护加密密钥，会话文件放在备份范围之外。登录时的 401 显示凭据错误，受保护请求的 401 清除对应会话并返回登录页。
+- [AuthViewModel](android/app/src/main/java/com/daywell/app/feature/auth/AuthViewModel.kt) 管理登录、启动恢复、失效和退出。Android Keystore 保护加密密钥，会话文件放在备份范围之外。受保护请求的 401 清除对应会话并返回登录页。
+- 本地脚本仅在回环地址启用 `Auth__DetailedErrors`，登录时区分邮箱未注册和密码错误。共享部署默认统一提示邮箱或密码错误，避免通过登录接口查询账号是否存在。
+- 登录和注册接受 `name+tag@example.com` 等常见格式。邮箱总长不超过 254 个字符，@ 前最多 64 个字符，域名至少含一个点。仅检查格式，不发送验证邮件。注册密码为 8–256 个字符，已有账号仍可用原密码登录。
 - 后端使用 ASP.NET Core Identity 的密码哈希器验证密码，签发有效期 2 小时的 JWT。每次受保护请求都校验签名、有效期及 MySQL 会话。退出只撤销当前会话。断网退出时清除本机状态，无法确认的远端会话可能持续到过期。
 - **连接团队服务器**　在用户目录的 `.gradle/gradle.properties` 中设置 `daywellApiBaseUrl=https://你的域名/api/v1/` 后重建。Debug 默认只允许回环地址的 HTTP 联调，Release 必须配置 HTTPS 地址才能登录。
 - **使用已有数据库**　为 API 进程设置 `ConnectionStrings__DayWell` 和 `Jwt__Key`（至少 32 个随机字节的 Base64）。在已创建的空数据库上运行 `dotnet run --project backend/DayWell.Api -- --init` 建表。需要本地测试用户时，仅初始化时提供 `Demo__alice`、`Demo__bob`（12–256 字符，已有账号不会被覆盖）。然后运行 `dotnet run --project backend/DayWell.Api`。共享环境需配置 HTTPS 入口，禁止上传密钥。
@@ -90,9 +92,9 @@ Android 的 [AuthTest](android/app/src/test/java/com/daywell/app/AuthTest.kt) �
 ### A · 个人中心与健康目标
 
 - 在 Home 或 History 的底栏点击 **Profile**。**Edit profile** 支持四款头像、昵称和选填的出生年份、身高、体重。邮箱由登录账号决定。**Other active sessions** 统计当前会话以外的有效登录，确认后可一次退出其他会话。
-- **Daily goals → Edit goals** 支持分别设置睡眠和运动目标。点击 **Clear** 再保存即可清除对应目标。各目标的有效范围为 1–1440 分钟，未设置时为 `null`。首页进度和记录统计留给 D。
+- **Goals → Set daily goals / Edit goals** 支持分别设置睡眠和运动目标。点击 **Clear** 再保存即可清除对应目标。各目标的有效范围为 1–1440 分钟，未设置时为 `null`。Goals 按新加坡日期汇总最近七天运动记录。睡眠进度待 B 接入。
 - 复用现有库时重启本地脚本或运行一次 `--init`，补建 [user_profiles 与 wellness_goals](backend/DayWell.Api/Database/profile.sql)。本地 `-Test` 现在使用独立的 `.tools/daywell-tests/`，避免影响手动录入的资料。可在服务停止后使用 `-TestData` 运行隔离环境，查看测试账号和停止时也带上该开关。
-- **导航交接**　[ProfileNavigation.kt](android/app/src/main/java/com/daywell/app/feature/profile/ProfileNavigation.kt) 集中维护入口和路由。合并时在 `AppNavigation.kt` 保留 `profileDestination(...)`。调整底栏位置时可移走 `ProfileEntry(nav)`，从其他位置导航到 `"profile"`。目标编辑组件在 [feature/goals](android/app/src/main/java/com/daywell/app/feature/goals) 中，后续可单独复用。D 若需展示进度，在已登录导航层将 `apis.goals` 传给首页的数据层，使用 `GoalsApi.read()`，返回时按需刷新。未设置的目标不计算百分比。
+- **导航交接**　[DayWellDock.kt](android/app/src/main/java/com/daywell/app/navigation/DayWellDock.kt) 管理 Home、History、Goals、Profile 四个标签和加号弹窗。加号复用原有 Sleep、Exercise 路由，返回时保留来源标签。D 可继续使用原来的 DashboardScreen 和 HistoryScreen 入口。目标组件在 [feature/goals](android/app/src/main/java/com/daywell/app/feature/goals) 中，首页可通过 `GoalsApi.read()` 获取目标。未设置的目标不计算百分比。
 
 ### B · 睡眠
 

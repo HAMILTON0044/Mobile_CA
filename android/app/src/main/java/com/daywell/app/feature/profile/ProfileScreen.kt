@@ -14,20 +14,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.daywell.app.R
-import com.daywell.app.feature.goals.DailyGoals
-import com.daywell.app.feature.goals.GoalsEditor
-import com.daywell.app.feature.goals.goalLabel
 
 /** @author A */
 @Composable
-internal fun ProfileScreen(model: ProfileViewModel, onBack: () -> Unit, onLogout: () -> Unit) {
+internal fun ProfileScreen(model: ProfileViewModel, onLogout: () -> Unit) {
     val panel = model.panel
-    val editing = panel == ProfilePanel.Details || panel == ProfilePanel.Goals
-    val back = { if (editing) model.open(ProfilePanel.Overview) else onBack() }
+    val editing = panel == ProfilePanel.Details
+    val back = { model.open(ProfilePanel.Overview) }
     BackHandler(enabled = editing) { back() }
     val title = when (panel) {
         ProfilePanel.Details -> R.string.profile_edit
-        ProfilePanel.Goals -> R.string.goals_title
         else -> R.string.profile_title
     }
     Column(
@@ -36,10 +32,11 @@ internal fun ProfileScreen(model: ProfileViewModel, onBack: () -> Unit, onLogout
     ) {
         Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back, enabled = !editing || !model.busy) {
+            if (editing) IconButton(onClick = back, enabled = !model.busy) {
                 Icon(painterResource(R.drawable.ic_profile_back), stringResource(R.string.back))
             }
-            Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(title), Modifier.weight(1f).padding(start = if (editing) 0.dp else 16.dp),
+                style = MaterialTheme.typography.titleLarge)
             if (!editing && model.profile != null) {
                 TextButton(onClick = { model.open(ProfilePanel.Details) }, enabled = !model.busy) {
                     Text(stringResource(R.string.profile_edit))
@@ -47,7 +44,6 @@ internal fun ProfileScreen(model: ProfileViewModel, onBack: () -> Unit, onLogout
             }
         }
         val profile = model.profile
-        val goals = model.goals
         if (model.busy && !editing) LinearProgressIndicator(Modifier.fillMaxWidth())
         key(if (editing) panel else ProfilePanel.Overview) {
             Column(
@@ -58,11 +54,8 @@ internal fun ProfileScreen(model: ProfileViewModel, onBack: () -> Unit, onLogout
                 when {
                     panel == ProfilePanel.Details && profile != null ->
                         ProfileEditor(profile.details, model.busy, model.error, model::save)
-                    panel == ProfilePanel.Goals && goals != null ->
-                        GoalsEditor(goals, model.busy, model.error, model::saveGoals)
                     else -> {
                         if (profile != null) ProfileSummary(profile)
-                        if (goals != null) GoalSummary(goals) { model.open(ProfilePanel.Goals) }
                         if (model.error != null && panel == ProfilePanel.Overview) {
                             Text(stringResource(model.error!!), color = MaterialTheme.colorScheme.error)
                             OutlinedButton(onClick = model::reload) { Text(stringResource(R.string.auth_retry)) }
@@ -142,35 +135,5 @@ private fun RowScope.Stat(label: Int, value: String?) {
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
         Text(value ?: "—", style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-/** @author A */
-@Composable
-private fun GoalSummary(goals: DailyGoals, edit: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.goals_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = edit) { Text(stringResource(R.string.goals_edit)) }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GoalTile(R.string.sleep, goalLabel(goals.sleepMin, true), true, edit)
-        GoalTile(R.string.exercise, goalLabel(goals.exerciseMin, false), false, edit)
-    }
-    Spacer(Modifier.height(2.dp))
-}
-
-/** @author A */
-@Composable
-private fun RowScope.GoalTile(label: Int, value: String, sleep: Boolean, edit: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = edit, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.large,
-        color = if (sleep) colors.primaryContainer else colors.tertiaryContainer,
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(8.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        }
     }
 }

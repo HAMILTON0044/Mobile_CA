@@ -7,9 +7,11 @@ import com.daywell.app.core.model.WellnessRecord
 import java.time.LocalDate
 import java.time.ZoneId
 
+internal fun exerciseToday(): LocalDate = LocalDate.now(ZoneId.of("Asia/Singapore"))
+
 /** @author C */
 internal data class ExerciseForm(
-    val day: LocalDate = LocalDate.now(ZoneId.of("Asia/Singapore")),
+    val day: LocalDate = exerciseToday(),
     val activity: String = "",
     val minutes: String = "",
     val note: String = "",
@@ -22,7 +24,7 @@ internal data class ExerciseForm(
     val activityValid get() = activity.isNotBlank() && activity.trim().characters() <= 60
     val minutesValid get() = minutes.matches(Regex("[0-9]+")) && minutes.toIntOrNull() in 1..1440
     val noteValid get() = note.characters() <= 300
-    val valid get() = activityValid && minutesValid && noteValid
+    val valid get() = !day.isAfter(exerciseToday()) && activityValid && minutesValid && noteValid
 
     fun create() = CreateRecordRequest(
         RecordKind.EXERCISE, day.toString(), minutes.toInt(), activity.trim(), note.ifBlank { null }
