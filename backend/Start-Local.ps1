@@ -4,6 +4,7 @@ param([switch]$Test, [switch]$ShowAccounts, [switch]$Stop, [switch]$TestData)
 $ErrorActionPreference = 'Stop'
 $tools = Join-Path $PSScriptRoot '../.tools'
 $local = Join-Path $tools $(if ($Test -or $TestData) { 'daywell-tests' } else { 'daywell-local' })
+$accounts = if ($Test -or $TestData) { @('alice', 'bob') } else { @('bob') }
 $data = Join-Path $local 'data'
 $project = Join-Path $PSScriptRoot 'DayWell.Api'
 $secrets = Join-Path $local 'secrets.xml'
@@ -26,14 +27,16 @@ New-Item -ItemType Directory -Force $local | Out-Null
 if (!(Test-Path $secrets)) {
     if (Test-Path $data) { throw 'Database exists without its local credentials.' }
     $keys = @{}
-    foreach ($name in 'root','db','jwt','alice','bob') {
+    foreach ($name in @('root','db','jwt') + $accounts) {
         $keys[$name] = ConvertTo-SecureString (New-DayWellSecret) -AsPlainText -Force
     }
     $keys | Export-Clixml $secrets
 }
 $keys = Import-Clixml $secrets
 if ($ShowAccounts) {
-    foreach ($name in 'alice','bob') { Write-Host "$name@example.com  $(Get-DayWellSecret $name)" }
+    foreach ($name in $accounts) {
+        if ($keys.ContainsKey($name)) { Write-Host "$name@example.com  $(Get-DayWellSecret $name)" }
+    }
     return
 }
 
@@ -83,12 +86,15 @@ GRANT CREATE, REFERENCES, SELECT, INSERT, UPDATE, DELETE ON daywell.* TO 'daywel
     Remove-Item Env:MYSQL_PWD
     Remove-Item -LiteralPath $init
     $env:ConnectionStrings__DayWell = "Server=127.0.0.1;Port=$port;Database=daywell;User ID=daywell;Password=$(Get-DayWellSecret db);SslMode=Required"
-    $env:Demo__alice = Get-DayWellSecret alice
-    $env:Demo__bob = Get-DayWellSecret bob
+    Remove-Item Env:Demo__alice,Env:Demo__bob -ErrorAction SilentlyContinue
+    if (!$keys.SkipDemoSeed) {
+        if ($Test -or $TestData) { $env:Demo__alice = Get-DayWellSecret alice }
+        $env:Demo__bob = Get-DayWellSecret bob
+    }
     dotnet $dll --init
     if ($LASTEXITCODE) { throw 'Auth schema initialization failed.' }
     $env:Jwt__Key = Get-DayWellSecret jwt
-    Remove-Item Env:Demo__alice,Env:Demo__bob
+    Remove-Item Env:Demo__alice,Env:Demo__bob -ErrorAction SilentlyContinue
     $api = Start-Process dotnet -ArgumentList """$dll"" --urls $base" -PassThru -WindowStyle Hidden -WorkingDirectory $project -RedirectStandardOutput "$local/api.log" -RedirectStandardError "$local/api-error.log"
     $deadline = [datetime]::Now.AddSeconds(20)
     do {

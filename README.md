@@ -33,7 +33,7 @@ pwsh -NoProfile -File .\backend\Start-Local.ps1
 pwsh -NoProfile -File .\backend\Start-Local.ps1 -ShowAccounts
 ```
 
-第二条命令仅在本机终端显示 `alice@example.com` 和 `bob@example.com` 的随机密码，请勿录屏或提交密码。多设备时在 `reverse` 前加 `-s 设备序列号`。用 Ctrl+C 结束窗口 1，或从窗口 2 运行 `pwsh -NoProfile -File .\backend\Start-Local.ps1 -Stop`。
+新环境默认只创建 `bob@example.com`，密码在本机随机生成。双账号联调请用 `-TestData`。第二条命令仅在本机终端显示账号密码，请勿录屏或提交密码。多设备时在 `reverse` 前加 `-s 设备序列号`。用 Ctrl+C 结束窗口 1，或从窗口 2 运行 `pwsh -NoProfile -File .\backend\Start-Local.ps1 -Stop`。
 
 脚本在 `127.0.0.1:13306` 启动独立的 MySQL 实例，在 `127.0.0.1:5080` 启动 API。数据、当前 Windows 用户加密的密钥文件和日志保存在被 Git 忽略的 `.tools/daywell-local/`。重启保留数据，原有 MySQL 服务保持不变。**不要把 .tools、构建产物或密钥打入提交 ZIP。**
 
