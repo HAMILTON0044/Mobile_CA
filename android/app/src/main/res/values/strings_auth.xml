@@ -1,4 +1,10 @@
 <resources>
+    <string name="auth_register">Create account</string>
+    <string name="auth_confirm">Confirm password</string>
+    <string name="auth_short">Use at least 8 characters for your password.</string>
+    <string name="auth_mismatch">Passwords don’t match.</string>
+    <string name="auth_taken">This email is already registered. Sign in instead.</string>
+    <string name="auth_return">Back to sign in</string>
     <string name="auth_welcome">Welcome back</string>
     <string name="auth_description">Sign in to track your sleep and exercise.</string>
     <string name="auth_email">Email address</string>

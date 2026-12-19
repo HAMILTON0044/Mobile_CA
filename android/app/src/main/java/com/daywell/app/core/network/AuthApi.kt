@@ -13,6 +13,9 @@ import retrofit2.http.POST
  * @author D, A
  */
 interface AuthApi {
+    @POST("auth/register")
+    suspend fun register(@Body request: LoginRequest): Response<LoginResponse>
+
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 

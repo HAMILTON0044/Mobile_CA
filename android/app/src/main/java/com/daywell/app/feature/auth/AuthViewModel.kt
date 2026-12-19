@@ -70,17 +70,21 @@ internal class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun login(email: String, password: String) {
+    fun login(email: String, password: String, register: Boolean) {
         val form = current.value as? AuthState.Login ?: return
         if (form.submitting || client == null) return
         current.value = AuthState.Login(submitting = true)
         viewModelScope.launch {
-            val response = attempt { client.loginApi.login(LoginRequest(email.trim(), password)) }
+            val request = LoginRequest(email.trim(), password)
+            val response = attempt {
+                if (register) client.loginApi.register(request) else client.loginApi.login(request)
+            }
             val body = response?.body()
             if (response?.isSuccessful != true || body == null || !body.isUsable()) {
                 val message = when (response?.code()) {
                     400 -> R.string.auth_input
                     401 -> R.string.auth_credentials
+                    409 -> R.string.auth_taken
                     429 -> R.string.auth_rate
                     else -> R.string.auth_network
                 }

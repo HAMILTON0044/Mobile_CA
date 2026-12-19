@@ -107,7 +107,20 @@ GRANT CREATE, REFERENCES, SELECT, INSERT, UPDATE, DELETE ON daywell.* TO 'daywel
     if ($Test) {
         & "$PSScriptRoot/Test-Auth.ps1" -Base $base -Alice (Get-DayWellSecret alice) -Bob (Get-DayWellSecret bob)
     } else {
-        while (!$api.HasExited -and !(Test-Path $stopFile)) { Start-Sleep -Seconds 1 }
+        $adb = "$HOME\AppData\Local\Android\Sdk\platform-tools\adb.exe"
+        while (!$api.HasExited -and !(Test-Path $stopFile)) {
+            if (!$TestData -and (Test-Path $adb)) {
+                foreach ($line in (& $adb devices)) {
+                    if ($line -match '^(emulator-\d+)\s+device$') {
+                        $device = $Matches[1]
+                        if (!(& $adb -s $device reverse --list | Select-String ' tcp:5080 ')) {
+                            & $adb -s $device reverse --no-rebind tcp:5080 tcp:5080
+                        }
+                    }
+                }
+            }
+            Start-Sleep -Seconds 3
+        }
     }
 } finally {
     if ($api -and !$api.HasExited) { $api.Kill(); $api.WaitForExit() }

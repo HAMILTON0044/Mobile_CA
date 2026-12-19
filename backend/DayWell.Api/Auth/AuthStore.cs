@@ -33,6 +33,22 @@ internal sealed class AuthStore(MySqlDataSource db, IPasswordHasher<string> hash
         }
     }
 
+    public async Task<long?> RegisterAsync(string email, string password, CancellationToken ct)
+    {
+        var hash = hasher.HashPassword(email, password);
+        await using var connection = await db.OpenConnectionAsync(ct);
+        await using var insert = new MySqlCommand(
+            "INSERT INTO users(email,password_hash) VALUES (@email,@hash)", connection);
+        insert.Parameters.AddWithValue("@email", email);
+        insert.Parameters.AddWithValue("@hash", hash);
+        try
+        {
+            await insert.ExecuteNonQueryAsync(ct);
+            return insert.LastInsertedId;
+        }
+        catch (MySqlException e) when (e.Number == 1062) { return null; }
+    }
+
     public async Task<long?> VerifyAsync(string email, string password, CancellationToken ct)
     {
         long? id = null;

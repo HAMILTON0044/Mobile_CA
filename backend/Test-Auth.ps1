@@ -8,7 +8,7 @@ function Invoke-AuthCheck($route, $expected, $token = '', $email = '', $password
         SkipHttpErrorCheck = $true
     }
     if ($token) { $params.Headers = @{ Authorization = "Bearer $token" } }
-    if ($route -eq 'login') {
+    if ($route -in 'login','register') {
         $params.ContentType = 'application/json'
         $params.Body = @{ email = $email; password = $password } | ConvertTo-Json
     }
@@ -22,6 +22,14 @@ function Invoke-AuthCheck($route, $expected, $token = '', $email = '', $password
     }
 }
 $null = Invoke-AuthCheck me 401
+$address = "test-$([guid]::NewGuid())@example.com"
+$null = Invoke-AuthCheck register 400 '' $address 'short'
+$newUser = Invoke-AuthCheck register 200 '' $address $Alice
+$null = Invoke-AuthCheck register 409 '' $address $Bob
+$null = Invoke-AuthCheck me 200 $newUser.accessToken
+$null = Invoke-AuthCheck logout 204 $newUser.accessToken
+$again = Invoke-AuthCheck login 200 '' $address $Alice
+$null = Invoke-AuthCheck logout 204 $again.accessToken
 $null = Invoke-AuthCheck login 400
 $null = Invoke-AuthCheck login 401 '' 'alice@example.com' 'incorrect'
 $a = Invoke-AuthCheck login 200 '' ' Alice@example.com ' $Alice

@@ -73,14 +73,25 @@ app.UseAuthorization();
 
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapProfileAndGoals();
-api.MapPost("/auth/login", async (LoginRequest request, AuthStore store, HttpContext ctx, CancellationToken ct) =>
+api.MapPost("/auth/login", (LoginRequest request, AuthStore store, HttpContext ctx, CancellationToken ct) =>
+    Authenticate(request, store, ctx, ct, false)).AllowAnonymous().RequireRateLimiting("login");
+api.MapPost("/auth/register", (LoginRequest request, AuthStore store, HttpContext ctx, CancellationToken ct) =>
+    Authenticate(request, store, ctx, ct, true)).AllowAnonymous().RequireRateLimiting("login");
+
+// Author: A
+async Task<IResult> Authenticate(LoginRequest request, AuthStore store, HttpContext ctx, CancellationToken ct, bool register)
 {
     var email = request.Email?.Trim().ToLowerInvariant();
     if (email is not { Length: > 0 and <= 254 } || !new EmailAddressAttribute().IsValid(email)
         || request.Password is not { Length: > 0 and <= 256 })
         return Error(ctx, 400, "invalid_input", "Enter your email and password.");
 
-    var id = await store.VerifyAsync(email, request.Password, ct);
+    if (register && (request.Password.Length < 8 || string.IsNullOrWhiteSpace(request.Password)))
+        return Error(ctx, 400, "invalid_password", "Use at least 8 characters.");
+    var id = register ? await store.RegisterAsync(email, request.Password, ct)
+                      : await store.VerifyAsync(email, request.Password, ct);
+    if (register && id is null)
+        return Error(ctx, 409, "email_taken", "Email already registered.");
     if (id is null)
         return Error(ctx, 401, "invalid_credentials", "Incorrect email or password.");
 
@@ -89,7 +100,7 @@ api.MapPost("/auth/login", async (LoginRequest request, AuthStore store, HttpCon
     var accessToken = tokens.Issue(session, id.Value, expiresAt);
     await store.CreateSessionAsync(session, id.Value, expiresAt, ct);
     return Results.Ok(new { accessToken, expiresAt });
-}).AllowAnonymous().RequireRateLimiting("login");
+}
 
 api.MapGet("/auth/me", (ClaimsPrincipal user) => Results.Ok(new { userId = user.UserId() }));
 api.MapPost("/auth/logout", async (ClaimsPrincipal user, AuthStore store, CancellationToken ct) =>
