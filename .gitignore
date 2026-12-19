@@ -1,0 +1,28 @@
+# Local IDE and operating system files
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+
+# Android and Gradle local state
+.gradle/
+.kotlin/
+local.properties
+android/**/build/
+*.apk
+*.aab
+*.apks
+
+# Local configuration and signing material
+.env
+.env.*
+!.env.example
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.log
