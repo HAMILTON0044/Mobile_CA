@@ -26,3 +26,10 @@ keystore.properties
 *.pfx
 *.key
 *.log
+
+# Project-local SDK, test database and .NET outputs
+.tools/
+**/bin/
+**/obj/
+.vs/
+appsettings.Local.json

@@ -2,7 +2,7 @@
 
 DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目标是在同一个 Android 应用中完成登录、记录增删改查、退出和账号数据隔离。Chatbot 和 Agentic AI 留到后续阶段。
 
-**当前可以直接运行页面预览。** 启动后点击 **Preview home**，从首页进入 Sleep、Exercise，或用底部导航切换 Home 和 History。**Back to login** 只切换页面。预览不验证密码、不请求后端，也不会保存数据。
+**A 模块已接通 Android → ASP.NET Core 10 → MySQL 8。** 登录后从底栏 **Profile** 编辑资料和每日目标。Home、Sleep、Exercise 和 History 仍为预览。首页和个人中心的 **Sign out** 都会撤销当前会话。
 
 | 成员 | 从这里开始 | 主要交付 | 建议分支 |
 | --- | --- | --- | --- |
@@ -13,10 +13,31 @@ DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目
 
 ## 第一次运行
 
-1. 按下方命令克隆仓库并创建功能分支。命令以 B 为例，其他成员替换最后一行的分支名。
+1. 已在认证分支的成员可以直接进行第 2 步。新成员可参考下方的分支命令，示例以 B 为例。合并到 `develop` 前，认证功能仅在对应功能分支可用。
 2. 在 Android Studio 选择 **File → Open**，打开仓库中的 **`android/`**，等待 Gradle Sync 完成。
 3. 使用 SDK Manager 安装项目所需的 Android SDK Platform 37。最低运行版本为 API 26。使用项目自带的 Gradle Wrapper，首次同步需要联网。Gradle 守护进程配置指定 JDK 25，若自动下载失败，请先检查 Gradle 的 JDK 和网络配置。
-4. 选择 `app` 和模拟器或真机，点击 **Run**。能从登录预览走到五个页面即可开始。预览无需数据库、服务器地址或测试账号。
+4. 启动一台模拟器或连接一台开启 USB 调试的测试设备。按下文启动后端并转发端口，然后对 `app` 点击 **Run**，使用本地测试账号登录。
+
+### Windows 本地运行 A 模块
+
+在仓库根目录运行。使用 **PowerShell 7.2+**、.NET 10 SDK 和 MySQL 8.0.13+，确保 `mysqld.exe`、`mysqladmin.exe` 在 PATH 中。若存在项目本地的 `.tools/dotnet/dotnet.exe`，脚本会优先使用它。首次构建需要下载 NuGet 包。
+
+```powershell
+# 窗口 1，等到出现 DayWell ready，保持窗口开启
+pwsh -NoProfile -File .\backend\Start-Local.ps1
+```
+
+```powershell
+# 窗口 2，模拟器或 USB 调试设备连接后执行。设备重连后需重新转发
+& "$HOME\AppData\Local\Android\Sdk\platform-tools\adb.exe" reverse tcp:5080 tcp:5080
+pwsh -NoProfile -File .\backend\Start-Local.ps1 -ShowAccounts
+```
+
+第二条命令仅在本机终端显示 `alice@example.com` 和 `bob@example.com` 的随机密码，请勿录屏或提交密码。多设备时在 `reverse` 前加 `-s 设备序列号`。用 Ctrl+C 结束窗口 1，或从窗口 2 运行 `pwsh -NoProfile -File .\backend\Start-Local.ps1 -Stop`。
+
+脚本在 `127.0.0.1:13306` 启动独立的 MySQL 实例，在 `127.0.0.1:5080` 启动 API。数据、当前 Windows 用户加密的密钥文件和日志保存在被 Git 忽略的 `.tools/daywell-local/`。重启保留数据，原有 MySQL 服务保持不变。**不要把 .tools、构建产物或密钥打入提交 ZIP。**
+
+### 团队分支与自动检查
 
 ```bash
 git clone https://github.com/HAMILTON0044/Mobile_CA.git
@@ -38,7 +59,7 @@ git switch -c feature/sleep
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
-现有单元测试是工程模板示例。构建通过后仍需在设备上验证自己的功能。
+Android 的 [AuthTest](android/app/src/test/java/com/daywell/app/AuthTest.kt) 检查会话过期、请求头和 401 处理。关闭本地服务后，从仓库根目录运行 `pwsh -NoProfile -File .\backend\Start-Local.ps1 -Test`，脚本会自动启动服务、检查输入校验、口令错误、双账号登录及同账号多会话撤销隔离，完成后停止。
 
 ## 已经有的公共代码
 
@@ -47,23 +68,31 @@ git switch -c feature/sleep
 | [MainActivity](android/app/src/main/java/com/daywell/app/MainActivity.kt) · [AppNavigation](android/app/src/main/java/com/daywell/app/navigation/AppNavigation.kt) · [Routes](android/app/src/main/java/com/daywell/app/navigation/Routes.kt) | 单 Activity、Compose 导航。功能页通过回调通知外层跳转，路由集中在这里维护。 |
 | [主题](android/app/src/main/java/com/daywell/app/ui/theme) · [占位组件](android/app/src/main/java/com/daywell/app/ui/components/PlaceholderScreen.kt) · [字符串资源](android/app/src/main/res/values/strings.xml) | 每个人替换自己页面中的占位内容，沿用统一主题。界面文字用英文，优先放到各自的资源文件，例如 `values/strings_sleep.xml`。 |
 | [数据模型](android/app/src/main/java/com/daywell/app/core/model) | 复用登录、请求、记录、分页及错误模型。字段名称与 JSON 对应。 |
-| [AuthApi](android/app/src/main/java/com/daywell/app/core/network/AuthApi.kt) · [RecordApi](android/app/src/main/java/com/daywell/app/core/network/RecordApi.kt) | 已声明 7 个 Retrofit 方法，已配置网络权限。实际调用需要创建 Retrofit 实例。 |
+| [AuthApi](android/app/src/main/java/com/daywell/app/core/network/AuthApi.kt) · [RecordApi](android/app/src/main/java/com/daywell/app/core/network/RecordApi.kt) | [ApiClient](android/app/src/main/java/com/daywell/app/core/network/ApiClient.kt) 创建 Retrofit 实例并处理认证。 |
 | [版本目录](android/gradle/libs.versions.toml) · [应用依赖](android/app/build.gradle.kts) | 已引入 Navigation Compose、ViewModel、Lifecycle、Retrofit、Gson、OkHttp 和 DataStore。新增依赖前先查这里。 |
 
-**开工前的交接。** 仓库当前只有 Android 工程。Retrofit 客户端、Token 存取、Repository、真实业务页面、.NET 服务和 MySQL 初始化都还需要实现。Git 不跟踪空目录，新增类时可在 `com.daywell.app` 下自行创建所需的 Package。
+**交接给 B、C、D**　当前后端已实现认证、个人资料和每日目标。记录表、记录 API 及业务页面仍需各模块完成。
 
-- A 与 B、C、D 先约定共用客户端的创建方式。建议由 A 提供带会话处理的 OkHttp 客户端和共用的 `AuthApi`、`RecordApi` 实例，团队只维护一处服务器地址。
+- Android 在已登录的 Composable 中读取 `com.daywell.app.navigation.LocalRecordApi.current`，传给当前会话的 Repository 或页面 ViewModel。不要跨账号缓存客户端或记录。每个会话自动携带自己的 Bearer Token。
 - B、C 自行商定通用记录读写方法及测试的分工。两类记录走同一套接口，按 `kind` 区分。新增、详情、修改、删除各实现一次，业务规则按类型分别校验。
-- 团队需另定 .NET 工程、MySQL 建表和列表查询服务的维护人，并提供可访问的 HTTPS 地址及两个独立测试账号。D 负责 Android 侧查询与显示。后端就绪前可以先传入本地样例数据开发页面。
+- .NET 在 [Program.cs](backend/DayWell.Api/Program.cs) 的 `api` 路由组下添加记录接口，复用 `MySqlDataSource`。引用 `DayWell.Auth` 后用 `ClaimsPrincipal.UserId()` 取得用户 ID。记录表的 `user_id` 应关联 [users.id](backend/DayWell.Api/Database/auth.sql)（有符号 BIGINT）。所有记录读写都要按当前用户限定范围。
 
 ## 各模块的实现与验收
 
 ### A · 认证与会话
 
-- 将 `LoginScreen(onContinue)` 的预览按钮替换为邮箱、密码输入和提交。登录成功后保存 `LoginResponse` 的会话信息，再调用 `onContinue()`。正式联调时移除预览入口。
-- 对接 `AuthApi.login` 和 `logout`。登录请求不带 Token，其他请求带当前会话的 `Authorization: Bearer <accessToken>`。不要把密码或 Token 写进日志和仓库。
-- 与 D 约定登录状态的读取和失效通知。退出时调用服务端撤销会话，清除本地会话与该账号的缓存，回到登录页。受保护接口返回 401 时统一处理。登录接口的 401 应显示凭据错误。
+- [AuthViewModel](android/app/src/main/java/com/daywell/app/feature/auth/AuthViewModel.kt) 管理登录、启动恢复、失效和退出。Android Keystore 保护加密密钥，会话文件放在备份范围之外。登录时的 401 显示凭据错误，受保护请求的 401 清除对应会话并返回登录页。
+- 后端使用 ASP.NET Core Identity 的密码哈希器验证密码，签发有效期 2 小时的 JWT。每次受保护请求都校验签名、有效期及 MySQL 会话。退出只撤销当前会话。断网退出时清除本机状态，无法确认的远端会话可能持续到过期。
+- **连接团队服务器**　在用户目录的 `.gradle/gradle.properties` 中设置 `daywellApiBaseUrl=https://你的域名/api/v1/` 后重建。Debug 默认只允许回环地址的 HTTP 联调，Release 必须配置 HTTPS 地址才能登录。
+- **使用已有数据库**　为 API 进程设置 `ConnectionStrings__DayWell` 和 `Jwt__Key`（至少 32 个随机字节的 Base64）。在已创建的空数据库上运行 `dotnet run --project backend/DayWell.Api -- --init` 建表。需要本地测试用户时，仅初始化时提供 `Demo__alice`、`Demo__bob`（12–256 字符，已有账号不会被覆盖）。然后运行 `dotnet run --project backend/DayWell.Api`。共享环境需配置 HTTPS 入口，禁止上传密钥。
 - **验收**　错误密码留在登录页。正确密码进入首页。退出后系统返回键不能重新打开受保护页面，旧 Token 再查记录应返回 401。
+
+### A · 个人中心与健康目标
+
+- 在 Home 或 History 的底栏点击 **Profile**。**Edit profile** 支持四款头像、昵称和选填的出生年份、身高、体重。邮箱由登录账号决定。**Other active sessions** 统计当前会话以外的有效登录，确认后可一次退出其他会话。
+- **Daily goals → Edit goals** 支持分别设置睡眠和运动目标。点击 **Clear** 再保存即可清除对应目标。各目标的有效范围为 1–1440 分钟，未设置时为 `null`。首页进度和记录统计留给 D。
+- 复用现有库时重启本地脚本或运行一次 `--init`，补建 [user_profiles 与 wellness_goals](backend/DayWell.Api/Database/profile.sql)。本地 `-Test` 现在使用独立的 `.tools/daywell-tests/`，避免影响手动录入的资料。可在服务停止后使用 `-TestData` 运行隔离环境，查看测试账号和停止时也带上该开关。
+- **导航交接**　[ProfileNavigation.kt](android/app/src/main/java/com/daywell/app/feature/profile/ProfileNavigation.kt) 集中维护入口和路由。合并时在 `AppNavigation.kt` 保留 `profileDestination(...)`。调整底栏位置时可移走 `ProfileEntry(nav)`，从其他位置导航到 `"profile"`。目标编辑组件在 [feature/goals](android/app/src/main/java/com/daywell/app/feature/goals) 中，后续可单独复用。D 若需展示进度，在已登录导航层将 `apis.goals` 传给首页的数据层，使用 `GoalsApi.read()`，返回时按需刷新。未设置的目标不计算百分比。
 
 ### B · 睡眠
 
@@ -79,7 +108,7 @@ git switch -c feature/sleep
 
 ### D · Android 框架、首页和历史
 
-- 维护公共导航、主题与共享模型。首页保留 `onSleep`、`onExercise` 两个新增入口，与 A 接通退出逻辑。当前 `onReturnToLogin` 只执行导航。
+- 维护公共导航、主题与共享模型。首页保留 `onSleep`、`onExercise` 两个新增入口和已接入退出逻辑的 `onReturnToLogin`。
 - 调用 `RecordApi.listRecords`。首页展示今日睡眠、运动合计和最近 5 条记录。按新加坡日期查询当天数据并取完分页后再计算总量，最近 5 条单独查询。
 - 历史页按日期倒序分组，提供全部、睡眠、运动筛选和日期范围、加载更多、空状态、失败重试。切换条件时清空旧游标。切换账号时清空旧数据。
 - **与 B、C 的建议约定**　首页新增时不传记录 ID。点击已有记录时根据 `kind` 打开对应模块并传入 `id: Long`。当前页面只有 `onBack`，接入详情时共同补充 `recordId: Long?` 和 `onSaved` 等回调。写入成功再刷新首页和历史，保留筛选条件。取消操作直接返回。
@@ -92,7 +121,11 @@ Retrofit 的 Base URL 以 `/api/v1/` 结尾，下表路径均相对于该前缀�
 | 使用方 | 方法和路径 | 请求要点 | 成功结果 |
 | --- | --- | --- | --- |
 | A | `POST auth/login` · `login` | `LoginRequest(email, password)` | 200 · `LoginResponse(accessToken, expiresAt)` |
+| A | `GET auth/me` · `checkSession` | 当前会话 | 200 · `{ "userId": 1 }`，Android 仅检查状态 |
 | A | `POST auth/logout` · `logout` | 当前会话，无请求体 | 204 · 空响应 |
+| A | `GET profile` / `PUT profile` | 写入完整的 `{displayName, avatar, birthYear, heightCm, weightKg}`，可选项显式传 `null` 清空 | 200 · `{email, details, otherSessions}` / 204 |
+| A | `DELETE profile/other-sessions` | 仅撤销本账号的其他有效会话 | 204 |
+| A、D | `GET goals` / `PUT goals` | 写入完整的 `{sleepMin, exerciseMin}`，两项均可为 `null` | 200 · 同结构 / 204 |
 | D | `GET records` · `listRecords` | 可选 `from`、`to`、`kind`、`limit`、`cursor` | 200 · `RecordPage(items, nextCursor)` |
 | B、C | `GET records/{id}` · `getRecord` | 记录 ID 为 `Long` | 200 · `WellnessRecord` |
 | B、C | `POST records` · `addRecord` | `CreateRecordRequest`，含 `requestId` | 201 · 新记录，重复请求可返回 200 |

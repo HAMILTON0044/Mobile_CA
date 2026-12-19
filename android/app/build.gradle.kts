@@ -1,6 +1,18 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Author: A. The development API is reachable through adb reverse only.
+val apiBaseUrl = providers.gradleProperty("daywellApiBaseUrl").orNull
+if (apiBaseUrl != null) {
+    val uri = URI(apiBaseUrl)
+    require(uri.scheme == "https" && uri.host != null && uri.userInfo == null &&
+        uri.path.endsWith("/api/v1/") && uri.query == null && uri.fragment == null) {
+        "daywellApiBaseUrl must be an HTTPS URL ending in /api/v1/"
+    }
 }
 
 android {
@@ -20,7 +32,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl ?: "http://127.0.0.1:5080/api/v1/"}\"")
+        }
         release {
+            buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.orEmpty()}\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -32,6 +48,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }

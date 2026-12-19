@@ -1,0 +1,20 @@
+<resources>
+    <string name="auth_welcome">Welcome back</string>
+    <string name="auth_description">Sign in to track your sleep and exercise.</string>
+    <string name="auth_email">Email address</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_show">Show</string>
+    <string name="auth_hide">Hide</string>
+    <string name="auth_submit">Sign in</string>
+    <string name="auth_submitting">Signing in…</string>
+    <string name="auth_input">Enter a valid email address and password.</string>
+    <string name="auth_credentials">Incorrect email or password. Please try again.</string>
+    <string name="auth_rate">Too many attempts. Try again in a minute.</string>
+    <string name="auth_network">Couldn’t sign in. Check your connection and try again.</string>
+    <string name="auth_no_server">No server configured. Contact your team for the API address.</string>
+    <string name="auth_storage">Couldn’t save your session on this device. Please try again.</string>
+    <string name="auth_expired">Your session has expired. Sign in again.</string>
+    <string name="auth_local_logout">Signed out on this device. The server couldn’t confirm sign-out. Your session may remain valid until it expires.</string>
+    <string name="auth_restore_error">Couldn’t check your session. Check your connection and try again.</string>
+    <string name="auth_retry">Try again</string>
+</resources>
