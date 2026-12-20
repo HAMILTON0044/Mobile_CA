@@ -1,0 +1,94 @@
+package com.daywell.app
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.daywell.app.core.model.RecordKind
+import com.daywell.app.core.model.RecordPage
+import com.daywell.app.core.model.WellnessRecord
+import com.daywell.app.core.network.AuthApi
+import com.daywell.app.core.network.RecordApi
+import com.daywell.app.core.network.SessionApis
+import com.daywell.app.core.recordToday
+import com.daywell.app.feature.goals.GoalsApi
+import com.daywell.app.feature.profile.ProfileApi
+import com.daywell.app.navigation.LocalRecordApi
+import com.daywell.app.navigation.SignedInNavigation
+import com.daywell.app.ui.theme.DayWellTheme
+import com.google.gson.Gson
+import java.util.concurrent.atomic.AtomicInteger
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Rule
+import org.junit.Test
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+
+/** All requests terminate in the fixture. No account or network is needed. @author D */
+class DashboardHistoryTest {
+    @get:Rule val ui = createComposeRule()
+    private val duration = AtomicInteger(30)
+
+    private fun fixture(): SessionApis {
+        val gson = Gson()
+        val day = recordToday()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val run = WellnessRecord(3, 1, RecordKind.EXERCISE, day.toString(), duration.get(), "Running", "Park")
+            val walk = run.copy(id = 2, activity = "Walking", durationMin = 45)
+            val sleep = run.copy(id = 1, kind = RecordKind.SLEEP, activity = null, durationMin = 390)
+            val body = when (request.url.encodedPath) {
+                "/profile" -> """{"email":"user@example.com","details":{"displayName":"Alex","avatar":"dawn"},"otherSessions":0}"""
+                "/goals" -> """{"sleepMin":480,"exerciseMin":90}"""
+                "/records/3" -> gson.toJson(run)
+                "/records" -> {
+                    val page = when {
+                        request.url.queryParameter("cursor") == "more" -> RecordPage(listOf(walk, sleep), null)
+                        request.url.queryParameter("limit") == "20" -> RecordPage(listOf(run, walk), "more")
+                        else -> RecordPage(listOf(run, walk, sleep), null)
+                    }
+                    gson.toJson(page)
+                }
+                else -> error("Unexpected request")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val api = Retrofit.Builder().baseUrl("https://daywell.invalid/").client(client)
+            .addConverterFactory(GsonConverterFactory.create()).build()
+        return SessionApis(api.create(AuthApi::class.java), api.create(RecordApi::class.java),
+            api.create(ProfileApi::class.java), api.create(GoalsApi::class.java))
+    }
+
+    private fun awaitText(text: String) {
+        ui.waitUntil(10_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun overviewOpensHistoryAndRefreshesOnReturnFromExercise() {
+        val apis = fixture()
+        ui.setContent {
+            DayWellTheme {
+                CompositionLocalProvider(LocalRecordApi provides apis.records) { SignedInNavigation(apis) {} }
+            }
+        }
+
+        awaitText("75 min")
+        ui.onAllNodesWithText("6 h 30 min")[0].assertIsDisplayed()
+        ui.onNodeWithText("View all").performClick()
+        awaitText("Load more")
+        ui.onNodeWithText("Load more").performClick()
+        awaitText("6 h 30 min")
+        ui.onAllNodesWithText("Walking").assertCountEquals(1)
+        ui.onNodeWithText("Running").performClick()
+        awaitText("Delete")
+        ui.onNodeWithText("Exercise details").assertIsDisplayed()
+        duration.set(35)
+        ui.onNodeWithText("Back").performClick()
+        awaitText("35 min")
+        ui.onNodeWithText("Running").assertIsDisplayed()
+        ui.onNodeWithText("30 min").assertDoesNotExist()
+    }
+}

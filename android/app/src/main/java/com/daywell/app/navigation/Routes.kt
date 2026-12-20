@@ -6,4 +6,5 @@ internal object Routes {
     const val HISTORY = "history"
     const val SLEEP = "sleep"
     const val EXERCISE = "exercise"
+    const val EXERCISE_DETAIL = "exercise/{id}"
 }

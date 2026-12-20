@@ -11,6 +11,19 @@ DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目
 | C | [ExerciseScreen](android/app/src/main/java/com/daywell/app/feature/exercise/ExerciseScreen.kt) | 运动新增、详情、编辑、删除和运动规则 | `feature/exercise` |
 | D | [DashboardScreen](android/app/src/main/java/com/daywell/app/feature/dashboard/DashboardScreen.kt) · [HistoryScreen](android/app/src/main/java/com/daywell/app/feature/history/HistoryScreen.kt) | Android 公共框架、首页、历史查询、页面间刷新 | `feature/dashboard` |
 
+## D 模块更新日志
+
+### 2026-12-20 · 首页与历史记录接入运动数据
+
+分支 `feature/dashboard`。本次更新覆盖 Android 前端和测试，沿用现有主题、日月山景和玻璃底栏。
+
+- **首页**　显示问候语、头像、今日概览和最近 5 条记录。按新加坡日期汇总当天所有分页，跨页重复的记录只计算一次。设置每日目标后，卡片会显示对应进度。
+- **历史记录**　按日期倒序分组，支持按类型和自定义日期范围筛选，也可快速选择今天、近 7 天或近 30 天。支持加载更多、下拉刷新、空状态和失败重试。
+- **页面联动**　点击运动记录进入 C 的详情页，返回后自动刷新。底栏切换保留历史筛选，首页的 **View all** 打开未筛选的列表。
+- **待联调**　当前后端只返回运动记录。睡眠入口仍为预览，睡眠筛选会提示暂不可用。待 B 接入睡眠查询与编辑后，再用真实数据验证混合列表和睡眠增删改后的刷新。
+
+**验证记录**　Debug 构建成功，17 项单元测试全部通过，其中 [记录查询测试](android/app/src/test/java/com/daywell/app/RecordRepositoryTest.kt) 新增 6 项。Pixel 10 Pro XL 上的 [界面测试](android/app/src/androidTest/java/com/daywell/app/DashboardHistoryTest.kt) 使用隔离数据，验证了 30 + 45 分钟的汇总、翻页去重和详情返回刷新。真实后端已验证登录、空列表和筛选，未向演示账号写入测试记录。
+
 ## 第一次运行
 
 1. 确认当前分支包含最新的公共代码。新成员可参考下方的分支命令，示例以 B 为例。
@@ -116,7 +129,8 @@ Android 的 [AuthTest](android/app/src/test/java/com/daywell/app/AuthTest.kt) �
 - 维护公共导航、主题与共享模型。首页保留 `onSleep`、`onExercise` 两个新增入口和已接入退出逻辑的 `onReturnToLogin`。
 - 调用 `RecordApi.listRecords`。首页展示今日睡眠、运动合计和最近 5 条记录。按新加坡日期查询当天数据并取完分页后再计算总量，最近 5 条单独查询。
 - 历史页按日期倒序分组，提供全部、睡眠、运动筛选和日期范围、加载更多、空状态、失败重试。切换条件时清空旧游标。切换账号时清空旧数据。
-- **与 B、C 的建议约定**　首页新增时不传记录 ID。点击已有记录时根据 `kind` 打开对应模块并传入 `id: Long`。当前页面只有 `onBack`，接入详情时共同补充 `recordId: Long?` 和 `onSaved` 等回调。写入成功再刷新首页和历史，保留筛选条件。取消操作直接返回。
+- **页面联动**　首页和历史页在返回前台时重新查询，也支持下拉刷新。从底栏切回 History 会保留原筛选，从首页的 View all 进入则显示全部记录。点击已有运动记录会将 `recordId` 传给 C 的 `ExerciseScreen`，保存或删除后返回来源页。
+- **睡眠接入**　目前睡眠入口打开 B 的预览页。后端需让 `GET /records` 在省略 `kind` 时返回两类记录，并支持 `kind=sleep`。首页已能统计返回的睡眠分钟数，历史页可显示睡眠只读详情。B 提供按 ID 打开的编辑页后，在 [AppNavigation.kt](android/app/src/main/java/com/daywell/app/navigation/AppNavigation.kt) 中把 `openRecord` 的睡眠分支接到该页面。
 - **验收**　两类入口、底部导航和系统返回键正常。跨页数据无重复或漏算。保存或删除后不必重启应用即可看到变化。
 
 ## 前后端接口约定
