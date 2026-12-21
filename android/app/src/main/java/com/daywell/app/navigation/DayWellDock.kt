@@ -106,7 +106,7 @@ private fun DockControls(
     current: Tab, dark: Boolean, expanded: Boolean, reveal: Float,
     select: (String) -> Unit, drag: Float?, position: Float, move: (Float?) -> Unit, toggle: () -> Unit,
 ) {
-    val active = if (dark) Color(0xff83c4ff) else Color(0xff004dcc)
+    val active = if (dark) Color(0xffa1d4ff) else Color(0xff317dcc)
     val ink = if (dark) Color(0xfff1f5ff) else Color(0xff202633)
     val navigate by rememberUpdatedState(select)
     val target = drag ?: current.slot.toFloat()
@@ -136,12 +136,13 @@ private fun DockControls(
             scaleX = 1f + .18f * stretch + .08f * lift
             scaleY = 1f - .09f * stretch + .05f * lift
             alpha = (1f - .7f * reveal).coerceIn(0f, 1f)
-        }.shadow(3.dp, CircleShape, ambientColor = active, spotColor = active)
-            .clip(CircleShape).background(Brush.verticalGradient(listOf(
-                Color.White.copy(if (dark) .18f else .67f), active.copy(.10f),
-                active.copy(.15f), Color.White.copy(if (dark) .16f else .44f))))
-            .border(1.3.dp, Brush.linearGradient(listOf(Color.White.copy(.95f), active.copy(.14f),
-                Color.White.copy(.92f))), CircleShape))
+        }.clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(
+                Color.White.copy(if (dark) .19f else .66f), Color.White.copy(0f),
+                Color.White.copy(if (dark) .09f else .28f))))
+            .border(1.3.dp, Brush.linearGradient(listOf(
+                Color.White.copy(.95f), Color.Black.copy(.12f), Color.White.copy(.95f)
+            )), CircleShape))
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { tab ->
                 if (tab.slot == 3) {
@@ -151,7 +152,7 @@ private fun DockControls(
                 }
                 val interaction = remember { MutableInteractionSource() }
                 val pressed by interaction.collectIsPressedAsState()
-                val scale by animateFloatAsState(if (pressed) .87f else if (tab == highlighted) 1.04f else 1f,
+                val scale by animateFloatAsState(if (pressed) .87f else 1f,
                     spring(.52f, 620f), label = "Tab press")
                 val tint by animateColorAsState(if (tab == highlighted && !expanded) active else ink,
                     tween(155), label = "Tab ink")
@@ -160,7 +161,7 @@ private fun DockControls(
                     onClick = { if (expanded) toggle() else select(tab.route) })
                     .graphicsLayer { scaleX = scale; scaleY = scale; alpha = (1f - .26f * reveal).coerceIn(0f,1f) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(painterResource(tab.icon), null, Modifier.size(24.dp), tint = tint)
+                    Icon(painterResource(tab.icon), null, Modifier.size(24.dp), tint = ink)
                     Spacer(Modifier.height(3.dp))
                     Text(stringResource(tab.label), color = tint, fontSize = 11.sp, lineHeight = 13.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1)
