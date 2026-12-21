@@ -13,7 +13,6 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -30,35 +29,15 @@ internal class DockBackdrop(val layer: GraphicsLayer) {
 internal fun Modifier.dockSource(source: DockBackdrop, dark: Boolean) = this
     .onGloballyPositioned { source.origin = it.positionInRoot() }
     .drawWithContent {
-        // The existing pages reserve a blank safe area. Extend the sky motif only
-        // behind the controls so light has visible contours to bend in that area.
         val band = 116.dp.toPx()
-        val line = 1.dp.toPx()
         source.layer.record {
             this@drawWithContent.drawContent()
-            val w = size.width
-            val h = size.height
-            val top = h - band
-            val intensity = if (dark) .22f else .35f
-            val water = Path().apply {
-                moveTo(0f, top + band*.08f)
-                cubicTo(w*.32f, top + band*.06f, w*.47f, h, w, top + band*.15f)
-                lineTo(w,h)
-                lineTo(0f,h)
-                close()
-            }
-            drawPath(water, Brush.horizontalGradient(listOf(Color(0xff77bcfa), Color(0xffb6baff),
-                Color(0xff58d8cf))), alpha = intensity)
-            val swell = Path().apply {
-                moveTo(-line, h - band*.21f)
-                cubicTo(w*.32f, h - band*.28f, w*.49f, top - band*.14f, w+line, h - band*.42f)
-                lineTo(w+line,h)
-                lineTo(-line,h)
-                close()
-            }
-            drawPath(swell, Brush.horizontalGradient(listOf(Color(0xff66d3ff), Color(0xff7faaff),
-                Color(0xffb0acff))), alpha = intensity*.85f)
-            drawPath(swell, Color.White.copy(if (dark) .12f else .58f), style = Stroke(line))
+            val tint = if (dark) Color(0xff659bd6) else Color(0xff89c7fa)
+            drawRect(Brush.verticalGradient(
+                colors = listOf(tint.copy(alpha = 0f), tint.copy(alpha = if (dark) .16f else .28f)),
+                startY = size.height - band,
+                endY = size.height
+            ))
         }
         drawLayer(source.layer)
     }
