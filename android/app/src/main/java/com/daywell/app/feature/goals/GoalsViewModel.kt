@@ -7,15 +7,19 @@ import com.daywell.app.R
 import com.daywell.app.core.model.RecordKind
 import com.daywell.app.core.network.RecordApi
 import com.daywell.app.core.recordToday
+import com.daywell.app.data.repository.RecordFilter
+import com.daywell.app.data.repository.RecordRepository
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+/** @author A, D */
 internal class GoalsViewModel(private val api: GoalsApi, private val records: RecordApi) : ViewModel() {
     var goals by mutableStateOf<DailyGoals?>(null)
         private set
-    var week by mutableStateOf<Map<LocalDate, Int>?>(null)
+    var week by mutableStateOf<RecordWeek?>(null)
         private set
     var editing by mutableStateOf(false)
         private set
@@ -40,7 +44,7 @@ internal class GoalsViewModel(private val api: GoalsApi, private val records: Re
             goals = checkNotNull(api.read().body())
         }
         // A failed activity query should not block editing daily targets.
-        if (weekJob?.isActive == true) return
+        weekJob?.cancel()
         weekJob = viewModelScope.launch {
             try {
                 week = loadWeek(records, recordToday())
@@ -80,22 +84,35 @@ internal class GoalsViewModel(private val api: GoalsApi, private val records: Re
     }
 }
 
-internal suspend fun loadWeek(api: RecordApi, today: LocalDate): Map<LocalDate, Int> {
+/** Missing nights do not lower the average. @author D */
+internal data class RecordWeek(
+    val sleep: Map<LocalDate, Int>, val exercise: Map<LocalDate, Int>,
+) {
+    val nights = sleep.values.count { it > 0 }
+    val average = if (nights == 0) null else (sleep.values.sum().toDouble() / nights).roundToInt()
+}
+
+/** @author A, D */
+internal suspend fun loadWeek(api: RecordApi, today: LocalDate): RecordWeek {
     val first = today.minusDays(6)
-    val totals = (0L..6L).associateBy({ first.plusDays(it) }, { 0 }).toMutableMap()
+    val days = (0L..6L).associateBy({ first.plusDays(it) }, { 0 })
+    val sleep = days.toMutableMap()
+    val exercise = days.toMutableMap()
+    val records = RecordRepository(api)
+    val filter = RecordFilter(from = first, to = today)
     val seen = mutableSetOf<String>()
+    val ids = mutableSetOf<Long>()
     var cursor: String? = null
     do {
-        val page = checkNotNull(api.listRecords(first.toString(), today.toString(),
-            RecordKind.EXERCISE, 100, cursor).body())
+        val page = records.page(filter, cursor, limit = 100)
         for (item in page.items) {
             val day = LocalDate.parse(item.recordDay)
-            if (item.kind == RecordKind.EXERCISE && day in totals) {
-                totals[day] = totals.getValue(day) + item.durationMin
-            }
+            if (day !in days || !ids.add(item.id)) continue
+            val totals = if (item.kind == RecordKind.SLEEP) sleep else exercise
+            totals[day] = totals.getValue(day) + item.durationMin
         }
         cursor = page.nextCursor
         check(cursor == null || seen.add(cursor))
     } while (cursor != null)
-    return totals
+    return RecordWeek(sleep, exercise)
 }

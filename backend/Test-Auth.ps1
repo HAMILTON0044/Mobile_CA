@@ -43,11 +43,12 @@ $null = Invoke-AuthCheck register 409 '' $address $Bob
 $null = Invoke-AuthCheck me 200 $newUser.accessToken
 $null = Invoke-AuthCheck logout 204 $newUser.accessToken
 $again = Invoke-AuthCheck login 200 '' $address $Alice
-$null = Invoke-AuthCheck logout 204 $again.accessToken
 $null = Invoke-AuthCheck login 400
 if ((Invoke-AuthCheck login 401 '' 'alice@example.com' 'incorrect').code -ne 'wrong_password') { throw 'Wrong password not identified.' }
 $a = Invoke-AuthCheck login 200 '' ' Alice@example.com ' $Alice
 $b = Invoke-AuthCheck login 200 '' 'bob@example.com' $Bob
+& "$PSScriptRoot/Test-Records.ps1" $again.accessToken $b.accessToken
+$null = Invoke-AuthCheck logout 204 $again.accessToken
 $otherDevice = Invoke-AuthCheck login 200 '' 'alice@example.com' $Alice
 if (!$a.accessToken -or [datetimeoffset]$a.expiresAt -le [datetimeoffset]::UtcNow) { throw 'Missing token or expiry.' }
 $null = Invoke-DayWellApiCheck 'records?kind=exercise' GET 200 $a.accessToken

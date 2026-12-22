@@ -18,19 +18,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.daywell.app.R
 import com.daywell.app.core.network.RecordApi
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 internal const val GOALS = "goals"
 
+/** @author A, D */
 @Composable
 internal fun GoalsScreen(api: GoalsApi, records: RecordApi) {
     val model = viewModel { GoalsViewModel(api, records) }
-    LaunchedEffect(Unit) { model.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
     val editing = model.editing
     val targets = model.goals
     val week = model.week
@@ -52,8 +56,8 @@ internal fun GoalsScreen(api: GoalsApi, records: RecordApi) {
                 if (model.busy && targets == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (targets != null) {
                     val edit = { model.edit(true) }
-                    GoalPanel(true, targets.sleepMin, null, edit)
-                    GoalPanel(false, targets.exerciseMin, week?.values?.last(), edit)
+                    GoalPanel(true, targets.sleepMin, week?.sleep?.values?.last(), edit)
+                    GoalPanel(false, targets.exerciseMin, week?.exercise?.values?.last(), edit)
                     Button(onClick = edit, enabled = !model.busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                         Text(stringResource(if (targets.sleepMin == null && targets.exerciseMin == null)
@@ -64,12 +68,19 @@ internal fun GoalsScreen(api: GoalsApi, records: RecordApi) {
                     Text(stringResource(model.error ?: R.string.goals_records_error), color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = model::refresh, enabled = !model.busy) { Text(stringResource(R.string.auth_retry)) }
                 }
-                if (week != null) WeekChart(week)
+                if (week != null) {
+                    WeekChart(week.sleep, true, week.average?.let {
+                        stringResource(R.string.sl_average, goalLabel(it, true), week.nights)
+                    } ?: stringResource(R.string.sl_no_week))
+                    WeekChart(week.exercise, false, stringResource(R.string.goals_total,
+                        goalLabel(week.exercise.values.sum(), false)))
+                }
             }
         }
     }
 }
 
+/** @author A, D */
 @Composable
 private fun GoalPanel(sleep: Boolean, target: Int?, logged: Int?, edit: () -> Unit) {
     val bg = if (sleep) Color(0xff263767) else Color(0xffd9f3e6)
@@ -86,12 +97,12 @@ private fun GoalPanel(sleep: Boolean, target: Int?, logged: Int?, edit: () -> Un
                         style = MaterialTheme.typography.titleMedium)
                 }
                 Text(goalLabel(target, sleep), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineMedium)
-                if (sleep) {
-                    Text(stringResource(R.string.goals_sleep_pending), style = MaterialTheme.typography.bodySmall)
+                if (sleep && logged == 0) {
+                    Text(stringResource(R.string.sl_none), style = MaterialTheme.typography.bodySmall)
                 } else if (logged != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.goals_today, goalLabel(logged, false)), style = MaterialTheme.typography.bodyMedium)
-                        if (target != null && target > 0) Text(stringResource(R.string.goals_percent, logged * 100 / target),
+                        Text(stringResource(R.string.goals_today, goalLabel(logged, sleep)), style = MaterialTheme.typography.bodyMedium)
+                        if (target != null && target > 0) Text(stringResource(R.string.goals_percent, (logged * 100f / target).roundToInt()),
                             style = MaterialTheme.typography.labelLarge)
                     }
                     if (target != null && target > 0) {
@@ -104,8 +115,9 @@ private fun GoalPanel(sleep: Boolean, target: Int?, logged: Int?, edit: () -> Un
     }
 }
 
+/** @author A, D */
 @Composable
-private fun Landscape(night: Boolean, sky: Color, modifier: Modifier) {
+internal fun Landscape(night: Boolean, sky: Color, modifier: Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -134,27 +146,31 @@ private fun Landscape(night: Boolean, sky: Color, modifier: Modifier) {
     }
 }
 
+/** @author A, D */
 @Composable
-private fun WeekChart(week: Map<LocalDate, Int>) {
+private fun WeekChart(week: Map<LocalDate, Int>, sleep: Boolean, summary: String) {
     val colors = MaterialTheme.colorScheme
     val peak = week.values.max().coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.goals_week), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.goals_total, goalLabel(week.values.sum(), false)),
+        Text(stringResource(if (sleep) R.string.sl_week else R.string.goals_week), style = MaterialTheme.typography.titleLarge)
+        Text(summary,
             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
             week.forEach { (day, min) ->
                 val today = day == week.keys.last()
-                val description = stringResource(R.string.goals_day_minutes,
-                    day.format(DateTimeFormatter.ISO_DATE), min)
+                val description = if (sleep && min == 0) stringResource(R.string.sl_no_day, day.toString())
+                    else stringResource(R.string.goals_day_minutes, day.format(DateTimeFormatter.ISO_DATE), min)
                 Column(Modifier.weight(1f).semantics { contentDescription = description },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val shape = RoundedCornerShape(10.dp)
                     Box(Modifier.size(18.dp, 64.dp).background(colors.surfaceVariant, shape),
                         contentAlignment = Alignment.BottomCenter) {
                         if (min > 0) Box(Modifier.fillMaxWidth().fillMaxHeight(min.toFloat() / peak)
-                            .background(colors.primary, shape))
+                            .background(if (sleep) colors.primary else colors.tertiary, shape))
                     }
+                    if (sleep) Text(if (min == 0) stringResource(R.string.dw_missing)
+                        else "%d:%02d".format(Locale.ENGLISH, min / 60, min % 60),
+                        style = MaterialTheme.typography.labelSmall)
                     Text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (today) colors.primary else colors.onSurfaceVariant,

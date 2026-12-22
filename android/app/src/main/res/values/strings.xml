@@ -5,7 +5,6 @@
     <string name="sleep">Sleep</string>
     <string name="exercise">Exercise</string>
     <string name="home_preview">Choose a record type to preview.</string>
-    <string name="sleep_preview">The sleep entry form will appear here.</string>
     <string name="history_preview">Your sleep and exercise records will appear here.</string>
     <string name="back">Back</string>
     <string name="back_to_login">Sign out</string>

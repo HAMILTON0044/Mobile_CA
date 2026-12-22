@@ -27,8 +27,10 @@ internal data class HistoryState(
 )
 
 /** One ViewModel per history tab. A new filter invalidates all previous cursors. @author D */
-internal class HistoryViewModel(private val records: RecordRepository) : ViewModel() {
-    private val mutable = MutableStateFlow(HistoryState())
+internal class HistoryViewModel(
+    private val records: RecordRepository, initialFilter: RecordFilter = RecordFilter(),
+) : ViewModel() {
+    private val mutable = MutableStateFlow(HistoryState(filter = initialFilter))
     val state = mutable.asStateFlow()
     private var job: Job? = null
     private val usedCursors = mutableSetOf<String>()

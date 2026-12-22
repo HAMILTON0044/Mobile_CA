@@ -1,4 +1,4 @@
-# Author: A. Windows PowerShell 7. Dedicated local database, independent of the MySQL service.
+# Authors: A, D. PowerShell 7. Dedicated local database, independent of the MySQL service.
 param([switch]$Test, [switch]$ShowAccounts, [switch]$Stop, [switch]$TestData)
 #Requires -Version 7.2
 $ErrorActionPreference = 'Stop'
@@ -70,7 +70,7 @@ try {
 ALTER USER 'root'@'localhost' IDENTIFIED BY '$(Get-DayWellSecret root)';
 CREATE DATABASE IF NOT EXISTS daywell CHARACTER SET utf8mb4;
 CREATE USER IF NOT EXISTS 'daywell'@'localhost' IDENTIFIED BY '$(Get-DayWellSecret db)';
-GRANT CREATE, REFERENCES, SELECT, INSERT, UPDATE, DELETE ON daywell.* TO 'daywell'@'localhost';
+GRANT CREATE, REFERENCES, SELECT, INSERT, UPDATE, DELETE, INDEX ON daywell.* TO 'daywell'@'localhost';
 "@ | Set-Content $init -Encoding utf8NoBOM
     $server = Start-Process $mysql -PassThru -WindowStyle Hidden -ArgumentList @(
         '--no-defaults', "--datadir=""$data""", "--port=$port", '--mysqlx=OFF',
@@ -109,9 +109,16 @@ GRANT CREATE, REFERENCES, SELECT, INSERT, UPDATE, DELETE ON daywell.* TO 'daywel
     if ($Test) {
         & "$PSScriptRoot/Test-Auth.ps1" -Base $base -Alice (Get-DayWellSecret alice) -Bob (Get-DayWellSecret bob)
     } else {
-        $adb = "$HOME\AppData\Local\Android\Sdk\platform-tools\adb.exe"
+        # Android Studio can install its SDK on a different drive.
+        $adb = (Get-Command adb.exe -ErrorAction SilentlyContinue).Source
+        foreach ($sdk in $env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "$HOME\AppData\Local\Android\Sdk") {
+            if ($sdk -and (Test-Path -LiteralPath "$sdk\platform-tools\adb.exe")) {
+                $adb = "$sdk\platform-tools\adb.exe"
+                break
+            }
+        }
         while (!$api.HasExited -and !(Test-Path $stopFile)) {
-            if (!$TestData -and (Test-Path $adb)) {
+            if (!$TestData -and $adb) {
                 foreach ($line in (& $adb devices)) {
                     if ($line -match '^(emulator-\d+)\s+device$') {
                         $device = $Matches[1]

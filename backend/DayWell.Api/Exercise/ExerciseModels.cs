@@ -3,11 +3,11 @@ using System.Text;
 
 namespace DayWell.Exercise;
 
-// Author: C
+// Authors: C, D
 internal sealed record WellnessRecord(long Id, int Version, string Kind, DateOnly RecordDay,
-    int DurationMin, string Activity, string? Note);
+    int DurationMin, string? Activity, string? Note);
 
-// Author: C. User identity is taken from the authenticated principal, never from JSON.
+// Authors: C, D. User identity is taken from the authenticated principal, never from JSON.
 internal sealed record ExerciseInput(string? Kind, string? RecordDay, int DurationMin, string? Activity,
     string? Note, string? RequestId, int? Version)
 {
@@ -17,9 +17,15 @@ internal sealed record ExerciseInput(string? Kind, string? RecordDay, int Durati
 
     public string? Validate(bool creating)
     {
-        if (Kind != "exercise") return "Expected an exercise record.";
+        if (Kind is not ("exercise" or "sleep")) return "Expected exercise or sleep.";
         if (!ValidDay(RecordDay)) return "Use a valid date (yyyy-MM-dd).";
-        if (string.IsNullOrWhiteSpace(Activity) || Activity.Trim().EnumerateRunes().Count() > 60)
+        if (Kind == "sleep")
+        {
+            if (Activity != null) return "A sleep record cannot include an activity.";
+            var today = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (string.CompareOrdinal(RecordDay, today) > 0) return "The wake-up date cannot be in the future.";
+        }
+        else if (string.IsNullOrWhiteSpace(Activity) || Activity.Trim().EnumerateRunes().Count() > 60)
             return "Enter an activity of 1 to 60 characters.";
         if (DurationMin is < 1 or > 1440) return "Enter 1 to 1440 whole minutes.";
         if (Note?.EnumerateRunes().Count() > 300) return "Notes can contain up to 300 characters.";

@@ -2,7 +2,7 @@
 
 DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目标是在同一个 Android 应用中完成登录、记录增删改查、退出和账号数据隔离。Chatbot 和 Agentic AI 留到后续阶段。
 
-**A 模块已接通 Android → ASP.NET Core 10 → MySQL 8。** 登录后从底栏 **Profile** 编辑资料，从 **Goals** 管理每日目标。中央加号可进入运动录入和睡眠预览。首页和个人中心的 **Sign out** 都会撤销当前会话。
+**A 模块已接通 Android → ASP.NET Core 10 → MySQL 8。** 登录后从底栏 **Profile** 编辑资料，从 **Goals** 管理每日目标。中央加号可录入运动或睡眠。首页和个人中心的 **Sign out** 都会撤销当前会话。
 
 | 成员 | 从这里开始 | 主要交付 | 建议分支 |
 | --- | --- | --- | --- |
@@ -13,6 +13,18 @@ DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目
 
 ## D 模块更新日志
 
+### 2026-12-22 · B 睡眠模块与首页、历史、目标联动
+
+D 在 `feature/dashboard` 的基础上创建 `feature/sleep`，协助完成 B 模块。以下功能需要配套运行本分支的 Android 和后端代码。
+
+- **录入与管理**　从首页 Sleep 卡片或底栏中央加号进入 **Log sleep**。按醒来日期填写小时、分钟和可选备注。点击已有睡眠记录可进入 **Sleep details**，支持编辑、放弃修改、取消删除和确认删除。
+- **联动**　保存或删除后返回来源页。首页汇总当天记录，历史页支持睡眠与运动混合分页，睡眠表单上的 **History** 默认筛选睡眠。Goals 展示当天进度与最近七天的时长，平均值只计入已记录的夜晚。
+- **数据库升级**　沿用 `wellness_records`。服务启动时为旧表补充 `uq_active_sleep` 唯一索引，同一用户每天只能有一条未删除的睡眠，删除后可以重新录入。旧库首次升级需要数据库账号有 `INDEX` 权限，本地脚本已配置。若外部旧库已有同一天的多条睡眠，需先人工核对，升级不会自动删除数据。
+- **接口与兼容性**　`GET /records` 默认返回睡眠和运动，传 `kind=sleep` 或 `kind=exercise` 可单独筛选。网络重试复用原请求号。若用新请求号重复录入同一天的睡眠，后端返回 `409 duplicate_sleep`，表单保留输入并提供已有记录入口。同日多条运动仍可独立保存。
+- **本地联调**　切换到本分支后重启后端，让旧库补齐索引。启动脚本支持通过 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 定位安装在非默认目录的 Android SDK，自动为模拟器转发 5080 端口。
+- **验证**　Android Debug 和 .NET 后端构建成功，23 项 Android 单元测试通过。独立 MySQL 8 测试库上的 83 次接口检查全部通过，其中 32 次涉及记录接口。[后端记录测试](backend/Test-Records.ps1) 覆盖重试、同日冲突、版本冲突、跨账号隔离、混合分页与运动回归。3 项[睡眠界面测试](android/app/src/androidTest/java/com/daywell/app/SleepScreenTest.kt) 已编译，尚未在 Pixel 上运行。
+- **Pixel 手动验收**　设置 8 小时目标，新增 6 小时 30 分钟睡眠，在首页、History 和 Goals 核对结果。重复录入同一日期应提示已有记录。将原记录改为 7 小时，先取消删除，再确认删除，核对三页及同日运动记录。
+
 ### 2026-12-20 · 首页与历史记录接入运动数据
 
 分支 `feature/dashboard`。本次更新覆盖 Android 前端和测试，沿用现有主题、日月山景和玻璃底栏。
@@ -20,7 +32,7 @@ DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目
 - **首页**　显示问候语、头像、今日概览和最近 5 条记录。按新加坡日期汇总当天所有分页，跨页重复的记录只计算一次。设置每日目标后，卡片会显示对应进度。
 - **历史记录**　按日期倒序分组，支持按类型和自定义日期范围筛选，也可快速选择今天、近 7 天或近 30 天。支持加载更多、下拉刷新、空状态和失败重试。
 - **页面联动**　点击运动记录进入 C 的详情页，返回后自动刷新。底栏切换保留历史筛选，首页的 **View all** 打开未筛选的列表。
-- **待联调**　当前后端只返回运动记录。睡眠入口仍为预览，睡眠筛选会提示暂不可用。待 B 接入睡眠查询与编辑后，再用真实数据验证混合列表和睡眠增删改后的刷新。
+- **当时的待办（已于 12 月 22 日接入）**　此版本的后端只返回运动记录。睡眠入口仍为预览，睡眠筛选会提示暂不可用。待 B 接入睡眠查询与编辑后，再用真实数据验证混合列表和睡眠增删改后的刷新。
 
 **验证记录**　Debug 构建成功，17 项单元测试全部通过，其中 [记录查询测试](android/app/src/test/java/com/daywell/app/RecordRepositoryTest.kt) 新增 6 项。Pixel 10 Pro XL 上的 [界面测试](android/app/src/androidTest/java/com/daywell/app/DashboardHistoryTest.kt) 使用隔离数据，验证了 30 + 45 分钟的汇总、翻页去重和详情返回刷新。真实后端已验证登录、空列表和筛选，未向演示账号写入测试记录。
 
@@ -31,9 +43,9 @@ DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目
 3. 使用 SDK Manager 安装项目所需的 Android SDK Platform 37。最低运行版本为 API 26。使用项目自带的 Gradle Wrapper，首次同步需要联网。Gradle 守护进程配置指定 JDK 25，若自动下载失败，请先检查 Gradle 的 JDK 和网络配置。
 4. 启动一台模拟器或连接一台开启 USB 调试的测试设备。按下文启动后端并转发端口，然后对 `app` 点击 **Run**，使用本地测试账号登录。
 
-### Windows 本地运行 A 模块
+### Windows 本地运行 DayWell
 
-在仓库根目录运行。使用 **PowerShell 7.2+**、.NET 10 SDK 和 MySQL 8.0.13+，确保 `mysqld.exe`、`mysqladmin.exe` 在 PATH 中。若存在项目本地的 `.tools/dotnet/dotnet.exe`，脚本会优先使用它。首次构建需要下载 NuGet 包。
+在仓库根目录运行。使用 **PowerShell 7.2+**、.NET 10 SDK 和 MySQL 8.0.13+，确保 `mysqld.exe`、`mysqladmin.exe` 在 PATH 中。若存在项目本地的 `.tools/dotnet/dotnet.exe`，脚本会优先使用它。首次构建需要下载 NuGet 包。SDK 安装在非默认位置时，在启动脚本前将 `ANDROID_HOME` 设为 Android Studio 中的 SDK 目录。脚本会为已连接的模拟器自动转发 5080 端口。
 
 ```powershell
 # 窗口 1，等到出现 DayWell ready，保持窗口开启
@@ -83,14 +95,14 @@ Android 的 [AuthTest](android/app/src/test/java/com/daywell/app/AuthTest.kt) �
 | [数据模型](android/app/src/main/java/com/daywell/app/core/model) | 复用登录、请求、记录、分页及错误模型。字段名称与 JSON 对应。 |
 | [AuthApi](android/app/src/main/java/com/daywell/app/core/network/AuthApi.kt) · [RecordApi](android/app/src/main/java/com/daywell/app/core/network/RecordApi.kt) | [ApiClient](android/app/src/main/java/com/daywell/app/core/network/ApiClient.kt) 创建 Retrofit 实例并处理认证。 |
 | [版本目录](android/gradle/libs.versions.toml) · [应用依赖](android/app/build.gradle.kts) | 已引入 Navigation Compose、ViewModel、Lifecycle、Retrofit、Gson、OkHttp 和 DataStore。新增依赖前先查这里。 |
-| [RecordDate.kt](android/app/src/main/java/com/daywell/app/core/RecordDate.kt) | 用 `recordToday()` 取得新加坡日期，供运动、目标、个人资料和后续首页统计共用。 |
+| [RecordDate.kt](android/app/src/main/java/com/daywell/app/core/RecordDate.kt) | 用 `recordToday()` 取得新加坡日期，供睡眠、运动、目标、个人资料和首页统计共用。 |
 | [Program.cs](backend/DayWell.Api/Program.cs) | 集中注册服务和 `/api/v1`。各模块的 `*Endpoints.cs` 负责路由和校验，`*Store.cs` 负责读写数据。[ApiResults.cs](backend/DayWell.Api/ApiResults.cs) 统一错误响应格式。 |
-| [Database](backend/DayWell.Api/Database) | 建表脚本随构建和发布复制。初始化时创建账号、资料和目标表，服务启动时检查运动记录表。 |
+| [Database](backend/DayWell.Api/Database) | 建表脚本随构建和发布复制。初始化时创建账号、资料和目标表，服务启动时检查共享记录表和睡眠唯一索引。 |
 
-**交接给 B、C、D**　认证、个人资料、每日目标和运动记录已接通。睡眠记录与跨类型历史查询仍待接入。
+**共享接口**　认证、个人资料、每日目标、睡眠和运动记录已接通。
 
 - Android 在已登录的 Composable 中读取 `com.daywell.app.navigation.LocalRecordApi.current`，传给当前会话的 Repository 或页面 ViewModel。不要跨账号缓存客户端或记录。每个会话自动携带自己的 Bearer Token。
-- [ExerciseEndpoints.cs](backend/DayWell.Api/Exercise/ExerciseEndpoints.cs) 已注册 `/records` 路由，目前只处理运动。接入睡眠和历史筛选时，在同一套接口中按 `kind` 区分业务规则，避免重复注册相同路径和请求方法。
+- [ExerciseEndpoints.cs](backend/DayWell.Api/Exercise/ExerciseEndpoints.cs) 统一处理 `/records`。省略 `kind` 返回两类记录，传 `sleep` 或 `exercise` 返回单类。修改时不能切换记录类型。
 - [记录表](backend/DayWell.Api/Database/records.sql) 通过 `user_id` 关联 [users.id](backend/DayWell.Api/Database/auth.sql)。复用 `MySqlDataSource` 和 `ClaimsPrincipal.UserId()`，所有记录读写都按当前用户限定范围。
 
 ## 各模块的实现与验收
@@ -108,14 +120,14 @@ Android 的 [AuthTest](android/app/src/test/java/com/daywell/app/AuthTest.kt) �
 ### A · 个人中心与健康目标
 
 - 在 Home 或 History 的底栏点击 **Profile**。**Edit profile** 支持四款头像、昵称和选填的出生年份、身高、体重。邮箱由登录账号决定。**Other active sessions** 统计当前会话以外的有效登录，确认后可一次退出其他会话。
-- **Goals → Set daily goals / Edit goals** 支持分别设置睡眠和运动目标。点击 **Clear** 再保存即可清除对应目标。各目标的有效范围为 1–1440 分钟，未设置时为 `null`。Goals 按新加坡日期汇总最近七天运动记录。睡眠进度待 B 接入。
+- **Goals → Set daily goals / Edit goals** 支持分别设置睡眠和运动目标。点击 **Clear** 再保存即可清除对应目标。各目标的有效范围为 1–1440 分钟，未设置时为 `null`。Goals 按新加坡日期汇总最近七天的睡眠和运动记录。睡眠未记录的日期显示为横线。
 - 复用现有库时重启本地脚本或运行一次 `--init`，补建 [user_profiles 与 wellness_goals](backend/DayWell.Api/Database/profile.sql)。本地 `-Test` 现在使用独立的 `.tools/daywell-tests/`，避免影响手动录入的资料。可在服务停止后使用 `-TestData` 运行隔离环境，查看测试账号和停止时也带上该开关。
 - **导航交接**　[DayWellDock.kt](android/app/src/main/java/com/daywell/app/navigation/DayWellDock.kt) 管理 Home、History、Goals、Profile 四个标签和加号弹窗。加号复用原有 Sleep、Exercise 路由，返回时保留来源标签。D 可继续使用原来的 DashboardScreen 和 HistoryScreen 入口。目标组件在 [feature/goals](android/app/src/main/java/com/daywell/app/feature/goals) 中，首页可通过 `GoalsApi.read()` 获取目标。未设置的目标不计算百分比。
 
 ### B · 睡眠
 
-- 将 `SleepScreen(onBack)` 替换为睡眠表单和详情。支持新增、查看、编辑、取消删除和确认删除。睡眠日期按醒来当天计算，`kind = RecordKind.SLEEP`，`activity = null`。
-- 使用 `RecordApi` 的四个单条记录方法。每个账号每天最多一条睡眠，重复日期提示用户查看或修改已有记录。与 D 约定详情入口和保存成功回调。
+- `SleepScreen` 共用录入、编辑和详情界面。支持新增、查看、编辑、取消删除和确认删除。睡眠日期按醒来当天计算，`kind = RecordKind.SLEEP`，`activity = null`。
+- 使用 `RecordApi` 的四个单条记录方法。每个账号每天最多一条睡眠，重复日期提示用户查看或修改已有记录。同一天新建或修改冲突返回 `409 duplicate_sleep`。同一次请求重试复用 UUID。
 - **验收**　新增 390 分钟后首页显示 6 小时 30 分钟。修改为 420 分钟后显示 7 小时。重复保存不增加第二条记录。取消删除保留记录，确认删除后首页与历史同步更新。
 
 ### C · 运动
@@ -130,7 +142,7 @@ Android 的 [AuthTest](android/app/src/test/java/com/daywell/app/AuthTest.kt) �
 - 调用 `RecordApi.listRecords`。首页展示今日睡眠、运动合计和最近 5 条记录。按新加坡日期查询当天数据并取完分页后再计算总量，最近 5 条单独查询。
 - 历史页按日期倒序分组，提供全部、睡眠、运动筛选和日期范围、加载更多、空状态、失败重试。切换条件时清空旧游标。切换账号时清空旧数据。
 - **页面联动**　首页和历史页在返回前台时重新查询，也支持下拉刷新。从底栏切回 History 会保留原筛选，从首页的 View all 进入则显示全部记录。点击已有运动记录会将 `recordId` 传给 C 的 `ExerciseScreen`，保存或删除后返回来源页。
-- **睡眠接入**　目前睡眠入口打开 B 的预览页。后端需让 `GET /records` 在省略 `kind` 时返回两类记录，并支持 `kind=sleep`。首页已能统计返回的睡眠分钟数，历史页可显示睡眠只读详情。B 提供按 ID 打开的编辑页后，在 [AppNavigation.kt](android/app/src/main/java/com/daywell/app/navigation/AppNavigation.kt) 中把 `openRecord` 的睡眠分支接到该页面。
+- **睡眠接入**　[SleepNavigation.kt](android/app/src/main/java/com/daywell/app/feature/sleep/SleepNavigation.kt) 注册新增、详情及睡眠历史路由。点击已有睡眠记录会按 ID 获取最新版本，返回后刷新来源页。
 - **验收**　两类入口、底部导航和系统返回键正常。跨页数据无重复或漏算。保存或删除后不必重启应用即可看到变化。
 
 ## 前后端接口约定

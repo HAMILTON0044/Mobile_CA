@@ -5,6 +5,7 @@ import com.daywell.app.core.network.RecordApi
 import com.daywell.app.data.repository.RecordFilter
 import com.daywell.app.data.repository.RecordRepository
 import com.daywell.app.data.repository.TodaySummary
+import com.daywell.app.feature.goals.loadWeek
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -41,6 +42,26 @@ class RecordRepositoryTest {
 
         assertEquals(TodaySummary(390, 75), RecordRepository(api).today(day))
         assertEquals(listOf(null, "next").map { listOf(day.toString(), day.toString(), null, 100, it) }, api.queries)
+    }
+
+    @Test fun mixedWeekTracksNightsWithoutAveragingInMissingDays() = runBlocking {
+        val sleep = run.copy(id = 3, kind = RecordKind.SLEEP, durationMin = 390, activity = null)
+        val prior = sleep.copy(id = 2, recordDay = day.minusDays(1).toString(), durationMin = 420)
+        val old = sleep.copy(id = 1, recordDay = day.minusDays(7).toString())
+        val api = Pages(RecordPage(listOf(run, sleep), "a"), RecordPage(listOf(sleep, prior, old), null))
+        val week = loadWeek(api, day)
+        assertEquals(7, week.sleep.size)
+        assertEquals(2, week.nights)
+        assertEquals(405, week.average)
+        assertEquals(390, week.sleep[day])
+        assertEquals(30, week.exercise[day])
+        assertEquals(listOf("2026-05-26", "2026-06-01", null, 100, "a"), api.queries.last())
+    }
+
+    @Test fun exerciseAloneDoesNotCreateSleepData() = runBlocking {
+        val week = loadWeek(Pages(RecordPage(listOf(run), null)), day)
+        assertEquals(null, week.average)
+        assertEquals(0, week.nights)
     }
 
     @Test fun missingSleepIsNotAZeroHourMeasurement() = runBlocking {

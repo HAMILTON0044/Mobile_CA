@@ -12,9 +12,8 @@ import androidx.compose.ui.unit.dp
 import com.daywell.app.R
 import com.daywell.app.data.repository.RecordFilter
 import com.daywell.app.ui.components.fullRecordDate
-import java.time.Instant
+import com.daywell.app.ui.components.RecordDayPicker
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 /** Material date pickers encode a calendar day at midnight UTC, regardless of device zone. @author D */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,31 +30,10 @@ internal fun DateFilterDialog(
     val picking = pickingStart
     if (picking != null) {
         val date = if (picking) start else end
-        val picker = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-            selectableDates = remember(today) {
-                object : SelectableDates {
-                    override fun isSelectableDate(utcTimeMillis: Long) =
-                        utcTimeMillis <= today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-                    override fun isSelectableYear(year: Int) = year <= today.year
-                }
-            },
-        )
-        DatePickerDialog(
-            onDismissRequest = { pickingStart = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    val day = picker.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                    if (day != null) {
-                        if (picking) start = day else end = day
-                        pickingStart = null
-                    }
-                }, enabled = picker.selectedDateMillis != null) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pickingStart = null }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        ) { DatePicker(picker) }
+        RecordDayPicker(date, today, onDismiss = { pickingStart = null }) { day ->
+            if (picking) start = day else end = day
+            pickingStart = null
+        }
         return
     }
 

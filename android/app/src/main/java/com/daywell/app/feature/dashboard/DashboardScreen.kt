@@ -153,7 +153,7 @@ private fun SummaryPanel(sleep: Boolean, minutes: Int?, target: Int?, onClick: (
                         Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     Surface(color = ink.copy(.12f), contentColor = ink, shape = CircleShape) {
                         Icon(painterResource(R.drawable.ic_dock_add),
-                            stringResource(if (sleep) R.string.dw_preview_sleep else R.string.ex_add),
+                            stringResource(if (sleep) R.string.sl_log else R.string.ex_add),
                             Modifier.size(26.dp).padding(5.dp))
                     }
                 }

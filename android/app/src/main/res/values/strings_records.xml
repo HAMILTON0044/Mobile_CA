@@ -10,7 +10,6 @@
     <string name="dw_goal">Goal · %1$s</string>
     <string name="dw_no_goal">No goal set</string>
     <string name="dw_no_sleep">No sleep data</string>
-    <string name="dw_preview_sleep">Sleep preview</string>
     <string name="dw_missing">—</string>
     <string name="dw_today">Today</string>
     <string name="dw_yesterday">Yesterday</string>
@@ -34,5 +33,4 @@
     <string name="dw_no_matches">No matching records</string>
     <string name="dw_try_filters">Try another date range or record type.</string>
     <string name="dw_sleep_unavailable">Sleep history isn’t available yet. You can still view exercise records.</string>
-    <string name="dw_close">Close</string>
 </resources>

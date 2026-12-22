@@ -1,0 +1,24 @@
+<resources>
+    <string name="sl_log">Log sleep</string>
+    <string name="sl_details">Sleep details</string>
+    <string name="sl_edit">Edit sleep</string>
+    <string name="sl_save">Save sleep</string>
+    <string name="sl_date">Wake-up date</string>
+    <string name="sl_duration">Sleep duration</string>
+    <string name="sl_notes">Notes</string>
+    <string name="sl_delete_title">Delete sleep record?</string>
+    <string name="sl_delete_message">Remove %1$s of sleep from %2$s?</string>
+    <string name="sl_discard">Your unsaved sleep details will be lost.</string>
+    <string name="sl_missing">This sleep record is no longer available.</string>
+    <string name="sl_request_conflict">This save was already processed. Check your sleep history before trying again.</string>
+    <string name="sl_duplicate">You already logged sleep for this wake-up date. Open the existing entry or choose another date.</string>
+    <string name="sl_existing">View existing entry</string>
+    <string name="sl_goal">%1$s goal · %2$d%%</string>
+    <string name="sl_average">Average %1$s · %2$d of 7 nights logged</string>
+    <string name="sl_week">Sleep this week</string>
+    <string name="sl_no_week">No sleep recorded in the last 7 days</string>
+    <string name="sl_no_day">%1$s, no sleep recorded</string>
+    <string name="sl_none">No sleep recorded today</string>
+    <string name="sl_no_records">No sleep records yet</string>
+    <string name="sl_no_records_message">Log a night to see it here.</string>
+</resources>

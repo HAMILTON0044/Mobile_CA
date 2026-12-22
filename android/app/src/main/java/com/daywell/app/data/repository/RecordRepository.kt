@@ -20,7 +20,7 @@ internal data class RecordFilter(
 /** Null sleep means no measurement, not zero hours. @author D */
 internal data class TodaySummary(val sleepMin: Int?, val exerciseMin: Int)
 
-/** The current exercise API rejects a sleep-only query. @author D */
+/** Compatibility with older exercise-only servers during rollout. @author D */
 internal class SleepNotAvailable : Exception()
 
 /** Read-only access through the signed-in graph's RecordApi. @author D */

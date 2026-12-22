@@ -33,9 +33,12 @@ import java.time.LocalDate
 /** @author D */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HistoryScreen(onRecord: (WellnessRecord) -> Unit, onExercise: () -> Unit) {
+internal fun HistoryScreen(
+    onRecord: (WellnessRecord) -> Unit, onExercise: () -> Unit,
+    initialFilter: RecordFilter = RecordFilter(), onBack: (() -> Unit)? = null,
+) {
     val api = LocalRecordApi.current
-    val model = viewModel { HistoryViewModel(RecordRepository(api)) }
+    val model = viewModel { HistoryViewModel(RecordRepository(api), initialFilter) }
     val state by model.state.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     val today = recordToday()
@@ -68,6 +71,9 @@ internal fun HistoryScreen(onRecord: (WellnessRecord) -> Unit, onExercise: () ->
             item(key = "filters") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onBack != null) IconButton(onClick = onBack) {
+                            Icon(painterResource(R.drawable.ic_profile_back), stringResource(R.string.back))
+                        }
                         Text(stringResource(R.string.history), Modifier.weight(1f),
                             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                         TextButton(onClick = { chooseRange = true }) {
@@ -111,7 +117,11 @@ internal fun HistoryScreen(onRecord: (WellnessRecord) -> Unit, onExercise: () ->
             }
             if (!state.loading && state.items.isEmpty() && state.failure != HistoryFailure.REFRESH) {
                 item {
-                    if (filter == RecordFilter()) {
+                    if (onBack != null && filter == RecordFilter(RecordKind.SLEEP) &&
+                        state.failure != HistoryFailure.SLEEP_PENDING) {
+                        RecordNotice(stringResource(R.string.sl_no_records), stringResource(R.string.sl_no_records_message),
+                            stringResource(R.string.back), onBack)
+                    } else if (filter == RecordFilter()) {
                         RecordNotice(stringResource(R.string.dw_no_records), stringResource(R.string.dw_start),
                             stringResource(R.string.dw_log), onExercise)
                     } else {
