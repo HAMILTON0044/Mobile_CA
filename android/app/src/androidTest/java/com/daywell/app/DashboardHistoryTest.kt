@@ -3,6 +3,10 @@ package com.daywell.app
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.daywell.app.core.model.RecordKind
 import com.daywell.app.core.model.RecordPage
 import com.daywell.app.core.model.WellnessRecord
@@ -10,10 +14,13 @@ import com.daywell.app.core.network.AuthApi
 import com.daywell.app.core.network.RecordApi
 import com.daywell.app.core.network.SessionApis
 import com.daywell.app.core.recordToday
+import com.daywell.app.feature.goals.GOALS
 import com.daywell.app.feature.goals.GoalsApi
 import com.daywell.app.feature.profile.ProfileApi
 import com.daywell.app.navigation.LocalRecordApi
+import com.daywell.app.navigation.Routes
 import com.daywell.app.navigation.SignedInNavigation
+import com.daywell.app.navigation.selectTab
 import com.daywell.app.ui.theme.DayWellTheme
 import com.google.gson.Gson
 import java.util.concurrent.atomic.AtomicInteger
@@ -22,6 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import retrofit2.Retrofit
@@ -65,6 +73,33 @@ class DashboardHistoryTest {
 
     private fun awaitText(text: String) {
         ui.waitUntil(10_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun homeReturnsToDashboardAfterGoalsAndTabSwitches() {
+        lateinit var nav: NavHostController
+        ui.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = Routes.HOME) {
+                composable(Routes.HOME) {}
+                composable(Routes.EXERCISE) {}
+                composable(Routes.SLEEP) {}
+                composable(GOALS) {}
+                composable(Routes.HISTORY) {}
+            }
+        }
+        ui.runOnIdle {
+            nav.navigate(Routes.EXERCISE)
+            nav.navigate(GOALS)
+            nav.selectTab(Routes.HOME)
+            assertEquals(Routes.HOME, nav.currentDestination?.route)
+
+            nav.navigate(Routes.SLEEP)
+            nav.navigate(GOALS)
+            nav.selectTab(Routes.HISTORY)
+            assertEquals(Routes.HISTORY, nav.currentDestination?.route)
+            nav.selectTab(Routes.HOME)
+            assertEquals(Routes.HOME, nav.currentDestination?.route)
+        }
     }
 
     @Test fun exerciseEntryShowsTheSharedToolbarAndPreviewsTheDayWithoutSaving() {

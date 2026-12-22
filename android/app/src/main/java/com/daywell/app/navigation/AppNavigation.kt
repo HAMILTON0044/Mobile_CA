@@ -18,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.daywell.app.core.model.RecordKind
@@ -40,6 +41,16 @@ import com.daywell.app.feature.sleep.sleepDestinations
 
 /** Available only within the current user's navigation graph. @author A */
 val LocalRecordApi = staticCompositionLocalOf<RecordApi> { error("Sign in first") }
+
+internal fun NavController.selectTab(target: String) {
+    if (currentDestination?.route == target) return
+    navigate(target) {
+        popUpTo(Routes.HOME) { saveState = true }
+        launchSingleTop = true
+        // Home is already at the root. Restoring it can reopen the stack just popped.
+        restoreState = target != Routes.HOME
+    }
+}
 
 /** @author D, A */
 @Composable
@@ -75,16 +86,7 @@ internal fun SignedInNavigation(apis: SessionApis, onLogout: () -> Unit) {
         }
     }
 
-    fun selectTab(target: String) {
-        if (nav.currentDestination?.route == target) return
-        nav.navigate(target) {
-            popUpTo(Routes.HOME) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
-    DayWellDock(route, ::selectTab, record = { target ->
+    DayWellDock(route, nav::selectTab, record = { target ->
         nav.navigate(target) { launchSingleTop = true }
     }) { padding ->
         NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.padding(padding)) {
@@ -94,12 +96,12 @@ internal fun SignedInNavigation(apis: SessionApis, onLogout: () -> Unit) {
                     onSleep = { nav.navigate(Routes.SLEEP) },
                     onExercise = { nav.navigate(Routes.EXERCISE) },
                     onReturnToLogin = onLogout,
-                    onProfile = { selectTab(PROFILE) },
-                    onGoals = { selectTab(GOALS) },
+                    onProfile = { nav.selectTab(PROFILE) },
+                    onGoals = { nav.selectTab(GOALS) },
                     onHistory = {
                         // "View all" starts unfiltered. Switching tabs preserves filters.
                         nav.clearBackStack(Routes.HISTORY)
-                        selectTab(Routes.HISTORY)
+                        nav.selectTab(Routes.HISTORY)
                     },
                     onRecord = ::openRecord,
                 )
