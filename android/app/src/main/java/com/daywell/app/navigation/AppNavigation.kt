@@ -105,7 +105,10 @@ internal fun SignedInNavigation(apis: SessionApis, onLogout: () -> Unit) {
                 )
             }
             sleepDestinations(nav, apis.goals, ::openRecord)
-            composable(Routes.EXERCISE) { ExerciseNavigation(onBack = { nav.popBackStack() }, goals = apis.goals) }
+            composable(Routes.EXERCISE) {
+                ExerciseNavigation(onBack = { nav.popBackStack() }, goals = apis.goals,
+                    onGoals = { nav.navigate(GOALS) { launchSingleTop = true } })
+            }
             composable(
                 Routes.EXERCISE_DETAIL,
                 arguments = listOf(navArgument("id") { type = NavType.LongType }),
@@ -113,6 +116,7 @@ internal fun SignedInNavigation(apis: SessionApis, onLogout: () -> Unit) {
                 ExerciseScreen(
                     onBack = { nav.popBackStack() },
                     recordId = requireNotNull(detail.arguments).getLong("id"),
+                    goals = apis.goals, onGoals = { nav.navigate(GOALS) { launchSingleTop = true } },
                 )
             }
             composable(Routes.HISTORY) {

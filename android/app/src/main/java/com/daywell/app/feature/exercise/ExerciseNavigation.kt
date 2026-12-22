@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -20,11 +19,16 @@ import com.daywell.app.core.network.RecordApi
 import com.daywell.app.core.recordToday
 import com.daywell.app.feature.goals.GoalsApi
 import com.daywell.app.navigation.LocalRecordApi
+import com.daywell.app.ui.components.RecordCard
+import com.daywell.app.ui.components.RecordLandscapePanel
+import com.daywell.app.ui.components.RecordTopBar
+import com.daywell.app.ui.components.dayLabel
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
-/** @author C. Scoped to the signed-in user's graph, including the nested detail screens. */
+/** @author C, D. Scoped to the signed-in user's graph, including the nested detail screens. */
 @Composable
-internal fun ExerciseNavigation(onBack: () -> Unit, goals: GoalsApi? = null) {
+internal fun ExerciseNavigation(onBack: () -> Unit, goals: GoalsApi? = null, onGoals: (() -> Unit)? = null) {
     val api = LocalRecordApi.current
     val nav = rememberNavController()
     val showList: () -> Unit = {
@@ -34,7 +38,8 @@ internal fun ExerciseNavigation(onBack: () -> Unit, goals: GoalsApi? = null) {
         composable("new") {
             ExerciseScreen(
                 onBack = { if (nav.previousBackStackEntry != null) nav.popBackStack() else onBack() },
-                api = api, recordId = null, onSaved = showList, onHistory = showList
+                api = api, recordId = null, onSaved = showList, onHistory = showList,
+                goals = goals, onGoals = onGoals,
             )
         }
         composable("records") {
@@ -44,13 +49,13 @@ internal fun ExerciseNavigation(onBack: () -> Unit, goals: GoalsApi? = null) {
             ExerciseScreen(
                 onBack = { nav.popBackStack() }, api = api,
                 recordId = requireNotNull(entry.arguments?.getString("id")).toLong(),
-                onSaved = showList
+                onSaved = showList, goals = goals, onGoals = onGoals,
             )
         }
     }
 }
 
-/** @author C. Exercise-only list; the shared history can also open ExerciseScreen by record ID. */
+/** @author C, D. Exercise-only list; the shared history can also open ExerciseScreen by record ID. */
 @Composable
 private fun ExerciseList(api: RecordApi, goals: GoalsApi?, back: () -> Unit, add: () -> Unit, open: (Long) -> Unit) {
     var rows by remember { mutableStateOf<List<WellnessRecord>?>(null) }
@@ -100,17 +105,14 @@ private fun ExerciseList(api: RecordApi, goals: GoalsApi?, back: () -> Unit, add
             loading = false
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = back) { Text(stringResource(R.string.back)) }
-            Spacer(Modifier.weight(1f))
+    Column(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
+        RecordTopBar(R.string.ex_history, back) {
             TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.ex_reload)) }
         }
-        Text(stringResource(R.string.ex_history), style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(12.dp))
         val listModifier = if (rows == null) Modifier else Modifier.testTag("recordsReady")
         val incompleteDay = rows?.lastOrNull()?.recordDay?.takeIf { cursor != null }
-        val today = recordToday().toString()
+        val todayDate = recordToday()
+        val today = todayDate.toString()
         val groups = remember(rows) { rows.orEmpty().groupBy { it.recordDay } }
         LazyColumn(listModifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (rows != null && (incompleteDay == null || incompleteDay < today)) {
@@ -122,19 +124,14 @@ private fun ExerciseList(api: RecordApi, goals: GoalsApi?, back: () -> Unit, add
                 else -> groups.forEach { (day, group) ->
                     item {
                         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                            Text(day, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            val title = runCatching { LocalDate.parse(day) }.getOrNull()?.let { dayLabel(it, todayDate) } ?: day
+                            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             if (day != incompleteDay) Text(stringResource(R.string.ex_minutes, group.sumOf { it.durationMin }),
                                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     items(group, key = { it.id }) { record ->
-                        FilledTonalButton(
-                            onClick = { open(record.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
-                            shape = MaterialTheme.shapes.medium
-                        ) {
-                            Text(record.activity.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.ex_minutes, record.durationMin))
-                        }
+                        RecordCard(record, null) { open(record.id) }
                     }
                 }
             }
@@ -152,21 +149,21 @@ private fun ExerciseList(api: RecordApi, goals: GoalsApi?, back: () -> Unit, add
     }
 }
 
+/** @author C, D */
 @Composable
 private fun ExerciseProgress(total: Int, target: Int?, goalLoaded: Boolean) {
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.ex_goal), style = MaterialTheme.typography.titleMedium)
-            if (target != null && target > 0) {
-                Text(stringResource(R.string.ex_progress, total, target), style = MaterialTheme.typography.headlineMedium)
-                LinearProgressIndicator(progress = { (total.toFloat() / target).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(8.dp))
-                Text(if (total >= target) stringResource(R.string.ex_reached)
-                    else stringResource(R.string.ex_remaining, target - total))
-            } else {
-                Text(stringResource(R.string.ex_minutes, total), style = MaterialTheme.typography.headlineMedium)
-                if (goalLoaded) Text(stringResource(R.string.ex_no_goal))
-            }
+    RecordLandscapePanel(sleep = false) {
+        Text(stringResource(R.string.ex_goal), style = MaterialTheme.typography.titleMedium)
+        if (target != null && target > 0) {
+            Text(stringResource(R.string.ex_progress, total, target), style = MaterialTheme.typography.headlineMedium)
+            LinearProgressIndicator(progress = { (total.toFloat() / target).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(), color = LocalContentColor.current,
+                trackColor = LocalContentColor.current.copy(alpha = .16f))
+            Text(if (total >= target) stringResource(R.string.ex_reached)
+                else stringResource(R.string.ex_remaining, target - total))
+        } else {
+            Text(stringResource(R.string.ex_minutes, total), style = MaterialTheme.typography.headlineMedium)
+            if (goalLoaded) Text(stringResource(R.string.ex_no_goal))
         }
     }
 }

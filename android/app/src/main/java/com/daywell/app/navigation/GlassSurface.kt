@@ -34,7 +34,7 @@ internal fun Modifier.dockSource(source: DockBackdrop, dark: Boolean) = this
             this@drawWithContent.drawContent()
             val tint = if (dark) Color(0xff659bd6) else Color(0xff89c7fa)
             drawRect(Brush.verticalGradient(
-                colors = listOf(tint.copy(alpha = 0f), tint.copy(alpha = if (dark) .16f else .28f)),
+                colors = listOf(tint.copy(alpha = 0f), tint.copy(alpha = if (dark) .14f else .21f)),
                 startY = size.height - band,
                 endY = size.height
             ))
@@ -54,17 +54,19 @@ internal fun GlassSurface(
         if (Build.VERSION.SDK_INT >= 31 && bounds != IntSize.Zero) frost(density, panel, bounds) else null
     }
     val base = if (dark) Color(0xff151926) else Color.White
-    val opacity = when {
-        effect == null -> if (panel) .86f else .23f
-        panel -> if (dark) .46f else .32f
-        dark -> .15f
-        else -> .09f
+    // Keep the quick-log panel opaque enough for text over a busy page.
+    val veil = when {
+        effect == null -> if (panel) .86f else .18f
+        panel -> if (dark) .42f else .26f
+        dark -> .055f
+        else -> .025f
     }
-    val edge = Brush.linearGradient(listOf(Color.White.copy(if (dark) .36f else .76f),
-        Color.White.copy(.09f), Color.White.copy(.52f), Color.White.copy(.22f)))
-    Box(modifier.onSizeChanged { bounds = it }.shadow(if (panel) 18.dp else 9.dp, shape,
+    val sheen = if (panel) 1f else .45f
+    val edge = Brush.linearGradient(listOf(Color.White.copy(if (dark) .54f else .94f),
+        Color.White.copy(.18f), Color.White.copy(.06f), Color.White.copy(if (dark) .38f else .74f)))
+    Box(modifier.onSizeChanged { bounds = it }.shadow(if (panel) 14.dp else 5.dp, shape,
         ambientColor = Color(0xff556080), spotColor = Color(0xff3c4f79))
-        .clip(shape).border(1.dp, edge, shape)) {
+        .clip(shape).border(if (panel) .8.dp else .6.dp, edge, shape)) {
         if (effect != null) {
             var position by remember { mutableStateOf(Offset.Zero) }
             Box(Modifier.matchParentSize().onGloballyPositioned { position = it.positionInRoot() }
@@ -74,11 +76,13 @@ internal fun GlassSurface(
                     translate(shift.x, shift.y) { drawLayer(source.layer) }
                 })
         }
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
-            base.copy(opacity + .04f), base.copy(opacity - .035f), base.copy(opacity)))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+            0f to base.copy(veil + .08f * sheen),
+            .36f to base.copy(veil - .04f * sheen),
+            1f to base.copy(veil + .02f * sheen))))
         Box(Modifier.matchParentSize().drawBehind {
             val center = Offset(size.width * focus, 0f)
-            drawCircle(Brush.radialGradient(listOf(Color.White.copy(if (dark) .17f else .48f),
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy((if (dark) .13f else .32f) * sheen),
                 Color.Transparent), center, size.width * .22f), size.width * .22f, center)
         })
         androidx.compose.runtime.CompositionLocalProvider(
@@ -89,7 +93,7 @@ internal fun GlassSurface(
 
 @RequiresApi(31)
 private fun frost(density: Float, panel: Boolean, size: IntSize): androidx.compose.ui.graphics.RenderEffect {
-    val radius = density * (if (panel) 3.3f else .48f)
+    val radius = density * (if (panel) 4.5f else .55f)
     val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
     val result = if (Build.VERSION.SDK_INT >= 33) {
         runCatching { lens(blur, density, panel, size) }.getOrDefault(blur)
@@ -121,16 +125,16 @@ private fun lens(blur: RenderEffect, density: Float, panel: Boolean, size: IntSi
             glass.b = image.eval(uv + ray * 0.055).b;
             float light = dot(normal, float2(-0.53, -0.848));
             float reflection = pow(abs(light), 3.0);
-            float caustic = exp(-64.0 * (depth - 0.23) * (depth - 0.23));
-            float shade = exp(-25.0 * (depth - 0.43) * (depth - 0.43));
-            float glint = (0.015 + reflection * 0.14) * caustic
-                        + smoothstep(0.92, 1.0, rim) * 0.27
-                        - (0.056 + 0.075 * max(0.0, -light)) * shade;
+            float caustic = exp(-100.0 * (depth - 0.17) * (depth - 0.17));
+            float shade = exp(-24.0 * (depth - 0.42) * (depth - 0.42));
+            float glint = (0.008 + reflection * 0.18) * caustic
+                        + smoothstep(0.93, 1.0, rim) * 0.21
+                        - (0.034 + 0.050 * max(0.0, -light)) * shade;
             return half4(clamp(glass.rgb + half3(glint), 0.0, 1.0), glass.a);
         }
     """.trimIndent())
     shader.setFloatUniform("extent", size.width.toFloat(), size.height.toFloat())
     shader.setFloatUniform("radius", if (panel) 30f * density else size.height / 2f)
-    shader.setFloatUniform("bevel", (if (panel) 10f else 9f) * density)
+    shader.setFloatUniform("bevel", (if (panel) 10f else 6.5f) * density)
     return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(shader, "image"), blur)
 }

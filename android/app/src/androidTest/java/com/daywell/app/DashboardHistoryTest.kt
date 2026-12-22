@@ -67,6 +67,28 @@ class DashboardHistoryTest {
         ui.waitUntil(10_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun exerciseEntryShowsTheSharedToolbarAndPreviewsTheDayWithoutSaving() {
+        val apis = fixture()
+        ui.setContent {
+            DayWellTheme {
+                CompositionLocalProvider(LocalRecordApi provides apis.records) { SignedInNavigation(apis) {} }
+            }
+        }
+        awaitText("75 min")
+        ui.onNodeWithContentDescription("Add exercise").performClick()
+        awaitText("Log exercise")
+        ui.onNodeWithContentDescription("Back").assertHasClickAction()
+        ui.onNodeWithText("History").assertHasClickAction()
+        ui.onNodeWithText("Save exercise").assertIsNotEnabled()
+        ui.onNodeWithTag("activity").performTextInput("Walking")
+        ui.onNodeWithTag("minutes").performTextInput("15")
+        awaitText("Day total · 90 / 90 min")
+        ui.onNodeWithText("Save exercise").assertIsEnabled()
+        ui.onNodeWithText("History").performClick()
+        ui.onNodeWithText("Keep editing").performClick()
+        ui.onNodeWithTag("minutes").assertTextContains("15")
+    }
+
     @Test fun overviewOpensHistoryAndRefreshesOnReturnFromExercise() {
         val apis = fixture()
         ui.setContent {
@@ -86,7 +108,7 @@ class DashboardHistoryTest {
         awaitText("Delete")
         ui.onNodeWithText("Exercise details").assertIsDisplayed()
         duration.set(35)
-        ui.onNodeWithText("Back").performClick()
+        ui.onNodeWithContentDescription("Back").performClick()
         awaitText("35 min")
         ui.onNodeWithText("Running").assertIsDisplayed()
         ui.onNodeWithText("30 min").assertDoesNotExist()

@@ -106,7 +106,7 @@ private fun DockControls(
     current: Tab, dark: Boolean, expanded: Boolean, reveal: Float,
     select: (String) -> Unit, drag: Float?, position: Float, move: (Float?) -> Unit, toggle: () -> Unit,
 ) {
-    val active = if (dark) Color(0xffa1d4ff) else Color(0xff317dcc)
+    val active = if (dark) Color(0xffa1d4ff) else Color(0xff1767b9)
     val ink = if (dark) Color(0xfff1f5ff) else Color(0xff202633)
     val navigate by rememberUpdatedState(select)
     val target = drag ?: current.slot.toFloat()
@@ -137,11 +137,13 @@ private fun DockControls(
             scaleY = 1f - .09f * stretch + .05f * lift
             alpha = (1f - .7f * reveal).coerceIn(0f, 1f)
         }.clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(
-                Color.White.copy(if (dark) .19f else .66f), Color.White.copy(0f),
-                Color.White.copy(if (dark) .09f else .28f))))
-            .border(1.3.dp, Brush.linearGradient(listOf(
-                Color.White.copy(.95f), Color.Black.copy(.12f), Color.White.copy(.95f)
+            .background(Brush.verticalGradient(
+                0f to Color.White.copy(if (dark) .22f else .72f),
+                .32f to active.copy(if (dark) .12f else .07f),
+                .82f to active.copy(if (dark) .18f else .13f),
+                1f to Color.White.copy(if (dark) .12f else .40f)))
+            .border(1.dp, Brush.linearGradient(listOf(
+                Color.White.copy(.96f), Color.White.copy(.48f), active.copy(.12f), Color.White.copy(.86f)
             )), CircleShape))
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { tab ->
@@ -161,7 +163,7 @@ private fun DockControls(
                     onClick = { if (expanded) toggle() else select(tab.route) })
                     .graphicsLayer { scaleX = scale; scaleY = scale; alpha = (1f - .26f * reveal).coerceIn(0f,1f) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(painterResource(tab.icon), null, Modifier.size(24.dp), tint = ink)
+                    Icon(painterResource(tab.icon), null, Modifier.size(24.dp), tint = tint)
                     Spacer(Modifier.height(3.dp))
                     Text(stringResource(tab.label), color = tint, fontSize = 11.sp, lineHeight = 13.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -179,11 +181,13 @@ private fun AddOrb(expanded: Boolean, reveal: Float, ink: Color, toggle: () -> U
     val white = Color.White
     val dark = ink.luminance() > .5f
     val rim = Brush.linearGradient(listOf(
-        white.copy(.94f), white.copy(.26f), Color.Black.copy(.09f), white.copy(.76f)
+        white.copy(.96f), white.copy(.35f), ink.copy(.10f), white.copy(.82f)
     ))
     Box(Modifier.size(54.dp).graphicsLayer { scaleX = scale; scaleY = scale }
         .clip(CircleShape)
-        .background(white.copy(if (dark) .09f else .22f))
+        .background(Brush.verticalGradient(listOf(
+            white.copy(if (dark) .18f else .58f), white.copy(if (dark) .05f else .12f),
+            white.copy(if (dark) .10f else .34f))))
         .border(1.dp, rim, CircleShape)
         .clickable(source, null, role = Role.Button, onClick = toggle), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_dock_add),

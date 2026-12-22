@@ -1,12 +1,26 @@
 package com.daywell.app
 
+import com.daywell.app.core.model.RecordKind
+import com.daywell.app.core.model.WellnessRecord
 import com.daywell.app.core.recordToday
 import com.daywell.app.feature.exercise.ExerciseForm
 import com.daywell.app.feature.exercise.exerciseMinutes
+import com.daywell.app.feature.exercise.projectedExerciseMinutes
 import org.junit.Assert.*
 import org.junit.Test
 
 class ExerciseInputTest {
+    /** @author D */
+    @Test fun previewIncludesOtherWorkoutsButDoesNotDoubleCountAnEdit() {
+        val day = recordToday()
+        val original = WellnessRecord(1L, 1, RecordKind.EXERCISE, day.toString(), 30, "Running", null)
+        assertEquals(75, projectedExerciseMinutes(day, 45, null, 30))
+        assertEquals(75, projectedExerciseMinutes(day, 75, original, 30))
+        assertEquals(90, projectedExerciseMinutes(day, 75, original, 45))
+        assertEquals(60, projectedExerciseMinutes(day.minusDays(1), 15, original, 45))
+        assertEquals(45, projectedExerciseMinutes(day, 45, null, null))
+    }
+
     @Test fun durationBoundaries() {
         assertEquals(90, exerciseMinutes("1", "30"))
         assertEquals(1440, exerciseMinutes("24", ""))

@@ -64,6 +64,10 @@ class SleepScreenTest {
 
     @Test fun enterHoursAndMinutesAndSave() {
         render()
+        ui.onNodeWithText("Log sleep").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").assertHasClickAction()
+        ui.onNodeWithText("History").assertHasClickAction()
+        ui.onNodeWithText("Save sleep").assertIsNotEnabled()
         val inputs = ui.onAllNodes(hasSetTextAction())
         inputs[0].performTextInput("6")
         inputs[1].performTextInput("30")
