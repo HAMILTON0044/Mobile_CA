@@ -41,7 +41,15 @@ $null = Invoke-AuthCheck register 400 '' $address 'short'
 $newUser = Invoke-AuthCheck register 200 '' $address $Alice
 $null = Invoke-AuthCheck register 409 '' $address $Bob
 $null = Invoke-AuthCheck me 200 $newUser.accessToken
+# Author: lycalyc. Invalid messages and invalid sessions must never reach an AI service.
+$null = Invoke-DayWellApiCheck chat/messages POST 401 '' @{message='hello'}
+$null = Invoke-DayWellApiCheck chat/messages POST 400 $newUser.accessToken @{message='   '}
+$null = Invoke-DayWellApiCheck chat/messages POST 400 $newUser.accessToken @{message=('x' * 1001)}
+if (!$env:OPENAI_API_KEY) {
+    $null = Invoke-DayWellApiCheck chat/messages POST 503 $newUser.accessToken @{message='Sleep routine?'}
+}
 $null = Invoke-AuthCheck logout 204 $newUser.accessToken
+$null = Invoke-DayWellApiCheck chat/messages POST 401 $newUser.accessToken @{message='hello'}
 $again = Invoke-AuthCheck login 200 '' $address $Alice
 $null = Invoke-AuthCheck login 400
 if ((Invoke-AuthCheck login 401 '' 'alice@example.com' 'incorrect').code -ne 'wrong_password') { throw 'Wrong password not identified.' }

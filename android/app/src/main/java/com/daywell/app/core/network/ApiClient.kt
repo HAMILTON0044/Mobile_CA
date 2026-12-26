@@ -1,6 +1,7 @@
 package com.daywell.app.core.network
 
 import com.daywell.app.core.model.ApiError
+import com.daywell.app.feature.chat.ChatApi
 import com.daywell.app.feature.goals.GoalsApi
 import com.daywell.app.feature.profile.ProfileApi
 import com.google.gson.Gson
@@ -58,9 +59,13 @@ internal class ApiClient(baseUrl: String) {
         val account = Retrofit.Builder().baseUrl(api.baseUrl()).client(client)
             .addConverterFactory(GsonConverterFactory.create(GsonBuilder().serializeNulls().create()))
             .build()
+        val chat = api.newBuilder().client(client.newBuilder()
+            .callTimeout(50, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false).build()).build()
         return SessionApis(
             api.create(AuthApi::class.java), api.create(RecordApi::class.java),
             account.create(ProfileApi::class.java), account.create(GoalsApi::class.java),
+            chat.create(ChatApi::class.java),
         )
     }
 }
@@ -71,4 +76,5 @@ internal class SessionApis(
     val records: RecordApi,
     val profile: ProfileApi,
     val goals: GoalsApi,
+    val chat: ChatApi,
 )

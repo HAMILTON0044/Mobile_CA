@@ -1,0 +1,28 @@
+<resources>
+    <string name="chat_title">DayWell AI</string>
+    <string name="chat_subtitle">Ask about sleep, exercise or goals</string>
+    <string name="chat_new">New chat</string>
+    <string name="chat_history">Chat history</string>
+    <string name="chat_close">Close</string>
+    <string name="chat_empty">No saved conversations yet.</string>
+    <string name="chat_reload">History unavailable or changed. Reload</string>
+    <string name="chat_changed">This chat changed on another device. Reload before sending.</string>
+    <string name="chat_delete_current">Delete current chat</string>
+    <string name="chat_confirm">Permanently delete this chat?</string>
+    <string name="chat_delete">Delete</string>
+    <string name="chat_cancel">Cancel</string>
+    <string name="chat_wait">Thinking…</string>
+    <string name="chat_retry">Retry</string>
+    <string name="chat_config">AI is unavailable. Check the server key and model access.</string>
+    <string name="chat_limit">AI usage limit reached. Please try later.</string>
+    <string name="chat_timeout">The assistant took too long to respond.</string>
+    <string name="chat_error">Could not get an answer. Check your connection and try again.</string>
+    <string name="chat_privacy">DayWell saves chats. Send or retry shares this question and up to 5 previous Q&amp;A pairs from this chat with OpenAI. No account or wellness records attached.</string>
+    <string name="chat_hint">Ask a question…</string>
+    <string name="chat_send">Send message</string>
+    <string name="chat_welcome">How can I help?</string>
+    <string name="chat_notice">Start a conversation about sleep, exercise or your goals.</string>
+    <string name="chat_sleep">How can I wind down before bed?</string>
+    <string name="chat_exercise">How can I fit exercise into a busy day?</string>
+    <string name="chat_goal">How do I set a realistic goal?</string>
+</resources>

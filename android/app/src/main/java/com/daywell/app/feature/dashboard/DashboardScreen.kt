@@ -29,6 +29,7 @@ import com.daywell.app.R
 import com.daywell.app.core.model.WellnessRecord
 import com.daywell.app.core.network.SessionApis
 import com.daywell.app.data.repository.RecordRepository
+import com.daywell.app.feature.chat.ChatEntry
 import com.daywell.app.feature.goals.goalLabel
 import com.daywell.app.feature.profile.ProfileAvatar
 import com.daywell.app.ui.components.*
@@ -49,6 +50,7 @@ internal fun DashboardScreen(
     onProfile: () -> Unit,
     onGoals: () -> Unit,
     onHistory: () -> Unit,
+    onChat: () -> Unit,
     onRecord: (WellnessRecord) -> Unit,
 ) {
     val model = viewModel { DashboardViewModel(RecordRepository(apis.records), apis.goals, apis.profile) }
@@ -71,6 +73,8 @@ internal fun DashboardScreen(
                 SummaryPanel(true, state.today?.sleepMin, state.goals?.sleepMin, onSleep, Modifier.weight(1f))
                 SummaryPanel(false, state.today?.exerciseMin, state.goals?.exerciseMin, onExercise, Modifier.weight(1f))
             }
+            Spacer(Modifier.height(12.dp))
+            ChatEntry(onChat)
             if (state.failed && !state.loading) {
                 RecordError(stringResource(R.string.dw_refresh_error), model::refresh)
             }

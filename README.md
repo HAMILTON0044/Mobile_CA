@@ -1,6 +1,46 @@
-# DayWell · Android 第一阶段
+# DayWell · Android 健康记录与 AI 聊天助手
 
-DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目标是在同一个 Android 应用中完成登录、记录增删改查、退出和账号数据隔离。Chatbot 和 Agentic AI 留到后续阶段。
+DayWell 用于记录睡眠和运动。第一阶段由四人按功能开发，目标是在同一个 Android 应用中完成登录、记录增删改查、退出和账号数据隔离。本分支新增 DayWell AI 聊天助手。Agentic AI 尚未实现。
+
+## ChatBox 分支使用说明
+
+登录后从首页睡眠和运动卡片下方进入 **DayWell AI**。再次进入会打开最近使用的会话。点击 **New chat** 开始独立对话，点击历史图标切换会话或删除当前会话。删除前会要求确认。
+
+### 启动与配置
+
+使用下文的 Android、.NET 10 和 MySQL 8 环境。在项目根目录打开 PowerShell 7.2 或更高版本，执行以下命令。若旧版后端仍在运行，先停止它。
+
+```powershell
+$env:OPENAI_API_KEY = Read-Host "OpenAI API Key" -MaskInput
+.\backend\Start-Local.ps1
+```
+
+启动后运行 Android 应用。服务会自动创建 [chat_turns 表](backend/DayWell.Api/Database/chat.sql)。默认模型为 `gpt-5.4-mini`，可在启动前通过 `OPENAI_MODEL` 指定兼容 Responses API 的模型。未配置密钥时仍可启动其他功能并查看已保存的对话，新问答返回 503。密钥只在后端配置，不要写入 APK、源码或 Git。
+
+### 数据与隐私
+
+- Android 通过现有 JWT 请求 .NET。后端按登录用户和会话查询 MySQL，其他用户访问该会话返回 404。
+- 每次成功问答保存为一条记录。发送或重试时，后端向 OpenAI 提交固定提示词、本次问题和该会话最近五轮完整问答。更早的记录仍可在历史中查看。不会自动附加账号、JWT、睡眠或运动记录。请使用虚构数据演示，避免输入敏感信息。
+- 同一请求号重试不会重复保存。每位用户每分钟最多发送 10 次。真实模型调用可能产生费用。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| POST | `/api/v1/chat/messages` | 发送问题并保存成功问答 |
+| GET | `/api/v1/chat/sessions` | 按最近活动列出当前用户的会话 |
+| GET | `/api/v1/chat/sessions/{session}` | 读取会话历史 |
+| DELETE | `/api/v1/chat/sessions/{session}` | 删除当前用户的指定会话 |
+
+### 验证
+
+在项目根目录运行以下测试。历史集成测试使用临时 MySQL 数据目录和模拟模型，运行前确保本地端口 5080 和 13306 空闲。
+
+```powershell
+dotnet run --project backend/ChatChecks
+.\backend\ChatChecks\Test-History.ps1
+.\android\gradlew.bat -p android :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+```
+
+已用模拟回复验证五轮上下文、重复提交、账号隔离及删除范围。真实 OpenAI 问答尚未在线验证。手动验收时可先告诉助手一个虚构的入睡时间，在同一会话追问，再新建会话确认上下文独立。
 
 **A 模块已接通 Android → ASP.NET Core 10 → MySQL 8。** 登录后从底栏 **Profile** 编辑资料，从 **Goals** 管理每日目标。中央加号可录入运动或睡眠。首页和个人中心的 **Sign out** 都会撤销当前会话。
 
