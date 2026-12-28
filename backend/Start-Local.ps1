@@ -11,6 +11,7 @@ $secrets = Join-Path $local 'secrets.xml'
 $port = 13306
 $base = 'http://127.0.0.1:5080'
 $stopFile = Join-Path $local 'stop'
+$demoPassword = 'DayWell@2026' # Public, fictional data only. Never used by the API for authentication.
 if ($Stop) {
     New-Item -ItemType File -Force $stopFile | Out-Null
     return
@@ -34,6 +35,9 @@ if (!(Test-Path $secrets)) {
 }
 $keys = Import-Clixml $secrets
 if ($ShowAccounts) {
+    if (!$Test -and !$TestData -and !$keys.SkipDemoSeed) {
+        Write-Host "demo@daywell.com  $demoPassword (local sample account)"
+    }
     foreach ($name in $accounts) {
         if ($keys.ContainsKey($name)) { Write-Host "$name@example.com  $(Get-DayWellSecret $name)" }
     }
@@ -91,7 +95,13 @@ GRANT CREATE, REFERENCES, SELECT, INSERT, UPDATE, DELETE, INDEX ON daywell.* TO 
         if ($Test -or $TestData) { $env:Demo__alice = Get-DayWellSecret alice }
         $env:Demo__bob = Get-DayWellSecret bob
     }
-    dotnet $dll --init
+    if (!$Test -and !$TestData -and !$keys.SkipDemoSeed) {
+        $env:Demo__localPassword = $demoPassword
+        try { dotnet $dll --init --seed-local-demo }
+        finally { Remove-Item Env:Demo__localPassword -ErrorAction SilentlyContinue }
+    } else {
+        dotnet $dll --init
+    }
     if ($LASTEXITCODE) { throw 'Auth schema initialization failed.' }
     $env:Jwt__Key = Get-DayWellSecret jwt
     # The loopback demo can label the exact field. Shared deployments default to generic errors.

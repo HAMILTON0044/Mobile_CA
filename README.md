@@ -65,9 +65,21 @@ pwsh -NoProfile -File .\backend\Start-Local.ps1
 pwsh -NoProfile -File .\backend\Start-Local.ps1 -ShowAccounts
 ```
 
-新环境默认只创建 `bob@example.com`，密码在本机随机生成。双账号联调请用 `-TestData`。第二条命令仅在本机终端显示账号密码，请勿录屏或提交密码。多设备时在 `reverse` 前加 `-s 设备序列号`。用 Ctrl+C 结束窗口 1，或从窗口 2 运行 `pwsh -NoProfile -File .\backend\Start-Local.ps1 -Stop`。
+普通启动会保留 `bob@example.com` 的本机随机密码，并初始化下方的团队演示账号。`-Test` 和 `-TestData` 继续使用独立的 Alice、Bob 测试库。`-ShowAccounts` 会显示本机账号信息，请勿录屏或分享 Bob 的密码。多设备时在 `reverse` 前加 `-s 设备序列号`。用 Ctrl+C 结束窗口 1，或从窗口 2 运行 `pwsh -NoProfile -File .\backend\Start-Local.ps1 -Stop`。
 
 脚本在 `127.0.0.1:13306` 启动独立的 MySQL 实例，在 `127.0.0.1:5080` 启动 API。数据、当前 Windows 用户加密的密钥文件和日志保存在被 Git 忽略的 `.tools/daywell-local/`。重启保留数据，原有 MySQL 服务保持不变。**不要把 .tools、构建产物或密钥打入提交 ZIP。**
+
+### 团队演示账号与 30 天记录（仅限本地）
+
+第一次使用本分支时重启 `Start-Local.ps1`，等到出现 `DayWell ready`。在手机上退出原账号，用 **`demo@daywell.com`** 和 **`DayWell@2026`** 登录。此密码公开，仅用于本地虚构数据。每个人的数据都保存在自己的电脑上。
+
+- Alex 的每日目标为睡眠 8 小时、运动 60 分钟。以新加坡日期为准，首次创建时生成当天和前 29 天的 30 条睡眠、30 条运动记录，包含 4 个休息日和 4 个双运动日。当天睡眠 7 小时 30 分，跑步 30 分钟、散步 15 分钟。
+- 普通重启保留手动修改，不会滚动补数据。若该邮箱已由用户自行注册，脚本会跳过，重置也会拒绝操作。
+- 需要重新演示时，保持本地后端运行，在仓库根目录另开 PowerShell 7 执行下方命令。可加 `-WhatIf` 预览。**重置会替换 Demo 的个人资料、目标及全部睡眠和运动记录**，以执行日重新生成 30 天数据。账号、登录会话和其他用户保持不变。完成后回到首页刷新。
+
+```powershell
+.\backend\Reset-DemoData.ps1
+```
 
 ### 团队分支与自动检查
 
