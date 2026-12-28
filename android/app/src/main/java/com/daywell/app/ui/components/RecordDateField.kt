@@ -25,15 +25,8 @@ internal fun RecordDateField(label: Int, day: LocalDate, enabled: Boolean, chang
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(
-            onClick = { picking = true }, enabled = enabled, shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_records_date), null, Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(day.format(fullRecordDate), Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.ex_change_date))
+        DayWellDateButton(day.format(fullRecordDate), enabled, action = stringResource(R.string.ex_change_date)) {
+            picking = true
         }
     }
 }
@@ -41,7 +34,7 @@ internal fun RecordDateField(label: Int, day: LocalDate, enabled: Boolean, chang
 /** @author D */
 @Composable
 internal fun RecordDetails(dayLabel: Int, day: LocalDate, note: String, activity: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    DayWellPanel {
         if (!activity.isNullOrBlank()) {
             Text(activity, style = MaterialTheme.typography.titleLarge)
         }

@@ -15,10 +15,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.daywell.app.R
 import com.daywell.app.core.recordToday
+import com.daywell.app.ui.components.*
 
 /** @author A */
 internal fun validWeight(text: String): Boolean = text.isEmpty() ||
@@ -71,10 +73,11 @@ internal fun ProfileEditor(
     val fields = ProfileFields(name.trim().ifBlank { null }, avatar, year.toIntOrNull(),
         height.toIntOrNull(), weight.toDoubleOrNull())
     if (error != null) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
-    Button(
-        onClick = { onSave(fields) }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+    DayWellButton(
+        label = stringResource(if (busy) R.string.profile_saving else R.string.profile_save),
+        onClick = { onSave(fields) }, loading = busy,
         enabled = !busy && !badName && !badYear && !badHeight && !badWeight && fields != current,
-    ) { Text(stringResource(if (busy) R.string.profile_saving else R.string.profile_save)) }
+    )
 }
 
 /** @author A */
@@ -83,12 +86,13 @@ private fun Field(
     value: String, label: Int, busy: Boolean, problem: String?,
     unit: String? = null, keyboard: KeyboardType = KeyboardType.Number, onChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    DayWellTextField(
         value, onChange, Modifier.fillMaxWidth(), enabled = !busy,
-        singleLine = true, shape = MaterialTheme.shapes.medium,
+        singleLine = true,
         label = { Text(stringResource(label)) },
         suffix = if (unit != null) ({ Text(unit) }) else null,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard,
+            imeAction = if (label == R.string.profile_weight) ImeAction.Done else ImeAction.Next),
         isError = problem != null,
         supportingText = if (problem != null) ({ Text(problem) }) else null,
     )

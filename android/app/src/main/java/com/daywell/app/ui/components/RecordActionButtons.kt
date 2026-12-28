@@ -15,12 +15,8 @@ internal fun RecordEditActions(
     saveLabel: Int, canSave: Boolean, canCancel: Boolean, onSave: () -> Unit, onCancel: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Button(onSave, enabled = canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(stringResource(saveLabel))
-        }
-        TextButton(onCancel, enabled = canCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.ex_cancel))
-        }
+        DayWellButton(stringResource(saveLabel), onSave, enabled = canSave)
+        DayWellTextButton(stringResource(R.string.ex_cancel), onCancel, Modifier.fillMaxWidth(), enabled = canCancel)
     }
 }
 
@@ -28,13 +24,8 @@ internal fun RecordEditActions(
 @Composable
 internal fun RecordDetailActions(editLabel: Int, enabled: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onEdit, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(stringResource(editLabel))
-        }
-        OutlinedButton(onDelete, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-            Text(stringResource(R.string.ex_delete))
-        }
+        DayWellButton(stringResource(editLabel), onEdit, enabled = enabled)
+        DayWellOutlinedButton(stringResource(R.string.ex_delete), onDelete, enabled = enabled, destructive = true)
     }
 }
 
@@ -43,22 +34,10 @@ internal fun RecordDetailActions(editLabel: Int, enabled: Boolean, onEdit: () ->
 internal fun RecordConfirmation(
     deleting: Boolean, title: Int, message: String, onDismiss: () -> Unit, onConfirm: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
-        text = { Text(message) },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                modifier = if (deleting) Modifier.testTag("confirmDelete") else Modifier,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError),
-            ) { Text(stringResource(if (deleting) R.string.ex_delete else R.string.ex_discard)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(if (deleting) R.string.ex_cancel else R.string.ex_keep))
-            }
-        },
-    )
+    DayWellDialog(
+        title = title, confirm = if (deleting) R.string.ex_delete else R.string.ex_discard,
+        cancel = if (deleting) R.string.ex_cancel else R.string.ex_keep,
+        onDismiss = onDismiss, onConfirm = onConfirm, destructive = true,
+        confirmModifier = if (deleting) Modifier.testTag("confirmDelete") else Modifier,
+    ) { Text(message) }
 }

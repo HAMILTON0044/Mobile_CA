@@ -17,23 +17,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daywell.app.R
-
-private val Night = Color(0xff263767)
-private val Mint = Color(0xffd9f3e6)
-private val Pine = Color(0xff123f36)
+import com.daywell.app.ui.components.*
+import com.daywell.app.ui.theme.DayWellColors
+import com.daywell.app.ui.theme.DayWellColors.Mint
+import com.daywell.app.ui.theme.DayWellColors.Night
+import com.daywell.app.ui.theme.DayWellColors.Pine
+import com.daywell.app.ui.theme.DayWellShapes
+import com.daywell.app.ui.theme.DayWellSpacing
 
 /** @author lycalyc */
 @Composable
 internal fun ChatEntry(onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp),
+    Surface(onClick = onClick, shape = DayWellShapes.landscape,
         color = Night, contentColor = Color.White) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -53,7 +58,7 @@ private fun Dawn(modifier: Modifier) {
     Surface(modifier, shape = CircleShape, color = Mint) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
-            drawCircle(Color(0xffffb447), w * .18f, Offset(w * .62f, w * .35f))
+            drawCircle(DayWellColors.Sunrise, w * .18f, Offset(w * .62f, w * .35f))
             drawPath(Path().apply {
                 moveTo(0f, .44f*w)
                 cubicTo(.4f*w, .28f*w, .5f*w, .84f*w, w, .58f*w)
@@ -77,16 +82,11 @@ internal fun ChatScreen(api: ChatApi, onBack: () -> Unit) {
     LaunchedEffect(count, model.active?.sessionId) {
         if (count > 0) list.scrollToItem(0)
     }
-    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(painterResource(R.drawable.ic_profile_back), stringResource(R.string.back))
-                }
-                Text(stringResource(R.string.chat_title), Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                ChatActions(model)
-            }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+        val compactActions = maxWidth < 208.dp + 170.dp * LocalDensity.current.fontScale
+        val short = maxHeight < 380.dp
+        Column(Modifier.widthIn(max = DayWellSpacing.maxContentWidth).fillMaxSize().padding(horizontal = DayWellSpacing.chatHorizontal)) {
+            DayWellTopBar(R.string.chat_title, onBack, compact = true) { ChatActions(model, compactActions) }
             if (model.historyError) {
                 TextButton(onClick = model::reload) { Text(stringResource(R.string.chat_reload)) }
             } else if (model.busy && model.turns.lastOrNull()?.request == null) {
@@ -120,19 +120,21 @@ internal fun ChatScreen(api: ChatApi, onBack: () -> Unit) {
                     }
                 }
             }
-            Text(stringResource(R.string.chat_privacy), Modifier.padding(bottom = 6.dp),
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.chat_privacy), Modifier.padding(bottom = DayWellSpacing.iconGap),
+                style = if (short) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextField(readOnly = model.busy || model.historyError, value = model.draft, onValueChange = model::edit,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("chat_input"),
                 placeholder = { Text(stringResource(R.string.chat_hint)) },
-                shape = RoundedCornerShape(28.dp), maxLines = 4,
+                shape = DayWellShapes.dialog, maxLines = if (short) 2 else 4,
                 colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { model.send() }),
                 trailingIcon = {
                     FilledIconButton(onClick = model::send, enabled = !model.busy && !model.historyError && model.draft.isNotBlank(),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Night)) {
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = DayWellColors.Chat, contentColor = Color.White)) {
                         val ink = LocalContentColor.current
                         Canvas(Modifier.size(22.dp), contentDescription = stringResource(R.string.chat_send)) {
                             val top = Offset(center.x, size.height * .16f)
@@ -154,15 +156,14 @@ private fun Welcome(onPick: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Dawn(Modifier.size(76.dp))
         Text(stringResource(R.string.chat_welcome), style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold)
+            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Text(stringResource(R.string.chat_notice), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         for ((icon, label) in listOf(R.drawable.ic_dock_moon to R.string.chat_sleep,
             R.drawable.ic_dock_run to R.string.chat_exercise, R.drawable.ic_goals to R.string.chat_goal)) {
             val question = stringResource(label)
-            Surface(onClick = { onPick(question) }, shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            DayWellCard(onClick = { onPick(question) }) {
+                Row(Modifier.fillMaxWidth().padding(DayWellSpacing.cardPadding), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(painterResource(icon), null, Modifier.size(22.dp))
                     Text(question, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -176,31 +177,37 @@ private fun Welcome(onPick: (String) -> Unit) {
 
 /** @author lycalyc */
 @Composable
-private fun ChatActions(model: ChatViewModel) {
+private fun ChatActions(model: ChatViewModel, compact: Boolean) {
     var history by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     IconButton(onClick = { history = true }, enabled = !model.busy) {
         Icon(painterResource(R.drawable.ic_history), stringResource(R.string.chat_history))
     }
-    Surface(onClick = { model.open(null) }, enabled = !model.busy,
+    if (compact) {
+        IconButton(onClick = { model.open(null) }, enabled = !model.busy) {
+            Icon(painterResource(R.drawable.ic_dock_add), stringResource(R.string.chat_new))
+        }
+    } else Surface(onClick = { model.open(null) }, enabled = !model.busy,
         shape = CircleShape, color = Mint, contentColor = Pine) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_dock_add), null, Modifier.size(16.dp))
+            Spacer(Modifier.width(DayWellSpacing.compact))
             Text(stringResource(R.string.chat_new), style = MaterialTheme.typography.labelLarge)
         }
     }
     if (history) AlertDialog(
+        shape = DayWellShapes.dialog, containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { history = false },
         title = { Text(stringResource(R.string.chat_history)) },
         text = {
-            if (model.sessions.isEmpty()) Text(stringResource(R.string.chat_empty))
+            if (model.sessions.isEmpty()) DayWellEmptyState(stringResource(R.string.chat_empty), icon = R.drawable.ic_history)
             else LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(model.sessions.size) { index ->
                     val chat = model.sessions[index]
                     val selected = chat.sessionId == model.active?.sessionId
                     Surface(onClick = { history = false; model.open(chat) },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = DayWellShapes.record,
                         color = if (selected) Night else MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface) {
                         Text(chat.title, Modifier.fillMaxWidth().padding(14.dp), maxLines = 2,
@@ -216,15 +223,9 @@ private fun ChatActions(model: ChatViewModel) {
             }
         }
     )
-    if (deleting) AlertDialog(
-        onDismissRequest = { deleting = false },
-        title = { Text(stringResource(R.string.chat_confirm)) },
-        text = { Text(model.active?.title.orEmpty(), maxLines = 3) },
-        confirmButton = {
-            TextButton(onClick = { deleting = false; model.deleteCurrent() }) {
-                Text(stringResource(R.string.chat_delete), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.chat_cancel)) } }
-    )
+    if (deleting) DayWellDialog(
+        title = R.string.chat_confirm, confirm = R.string.chat_delete, cancel = R.string.chat_cancel,
+        onDismiss = { deleting = false }, onConfirm = { deleting = false; model.deleteCurrent() },
+        destructive = true,
+    ) { Text(model.active?.title.orEmpty(), maxLines = 3) }
 }

@@ -1,7 +1,6 @@
 package com.daywell.app.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -13,6 +12,9 @@ import androidx.compose.ui.unit.dp
 import com.daywell.app.R
 import com.daywell.app.feature.goals.Landscape
 import com.daywell.app.feature.goals.goalLabel
+import com.daywell.app.ui.theme.DayWellColors
+import com.daywell.app.ui.theme.DayWellShapes
+import com.daywell.app.ui.theme.DayWellSpacing
 import kotlin.math.roundToInt
 
 /** Duration belongs to this entry. Progress may also include other workouts on the same day. @author D */
@@ -23,11 +25,11 @@ internal fun RecordSummaryCard(
 ) {
     RecordLandscapePanel(sleep) {
         val ink = LocalContentColor.current
-        val accent = if (sleep) Color(0xffffe6a8) else Color(0xff217965)
+        val accent = if (sleep) DayWellColors.Moon else DayWellColors.Exercise
         Text(stringResource(if (sleep) R.string.sl_duration else R.string.ex_duration_title_card),
             style = MaterialTheme.typography.titleMedium)
         Text(if (minutes == null) stringResource(R.string.dw_missing) else goalLabel(minutes, sleep),
-            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
             when {
                 onRetry != null -> TextButton(onClick = onRetry, contentPadding = PaddingValues(0.dp)) {
@@ -62,14 +64,15 @@ internal fun RecordSummaryCard(
 /** @author D */
 @Composable
 internal fun RecordLandscapePanel(sleep: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    val sky = if (sleep) Color(0xff263767) else Color(0xffd9f3e6)
-    val ink = if (sleep) Color.White else Color(0xff123f36)
-    Surface(color = sky, contentColor = ink, shape = RoundedCornerShape(24.dp)) {
+    val sky = if (sleep) DayWellColors.Night else DayWellColors.Mint
+    val ink = if (sleep) Color.White else DayWellColors.Pine
+    Surface(color = sky, contentColor = ink, shape = DayWellShapes.landscape) {
         Box(Modifier.fillMaxWidth().heightIn(min = 152.dp), contentAlignment = Alignment.CenterStart) {
             Landscape(sleep, sky, Modifier.matchParentSize())
             Column(
-                Modifier.fillMaxWidth(.70f).padding(start = 20.dp, top = 18.dp, bottom = 18.dp, end = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.fillMaxWidth(.70f).padding(start = DayWellSpacing.screenHorizontal, end = DayWellSpacing.iconGap)
+                    .padding(vertical = DayWellSpacing.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(DayWellSpacing.compact),
                 content = content,
             )
         }

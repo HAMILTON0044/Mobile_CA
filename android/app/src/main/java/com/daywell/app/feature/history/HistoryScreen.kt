@@ -1,11 +1,9 @@
 package com.daywell.app.feature.history
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -28,6 +26,8 @@ import com.daywell.app.data.repository.RecordFilter
 import com.daywell.app.data.repository.RecordRepository
 import com.daywell.app.navigation.LocalRecordApi
 import com.daywell.app.ui.components.*
+import com.daywell.app.ui.theme.DayWellShapes
+import com.daywell.app.ui.theme.DayWellSpacing
 import java.time.LocalDate
 
 /** @author D */
@@ -64,26 +64,24 @@ internal fun HistoryScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
-            state = list, modifier = Modifier.widthIn(max = 560.dp).fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            state = list, modifier = Modifier.widthIn(max = DayWellSpacing.maxContentWidth).fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = DayWellSpacing.screenHorizontal, end = DayWellSpacing.screenHorizontal,
+                top = if (onBack == null) DayWellSpacing.screenTop else 0.dp, bottom = DayWellSpacing.screenBottom,
+            ),
+            verticalArrangement = Arrangement.spacedBy(DayWellSpacing.cardGap),
         ) {
             item(key = "filters") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (onBack != null) IconButton(onClick = onBack) {
-                            Icon(painterResource(R.drawable.ic_profile_back), stringResource(R.string.back))
-                        }
-                        Text(stringResource(R.string.history), Modifier.weight(1f),
-                            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { chooseRange = true }) {
-                            Icon(painterResource(R.drawable.ic_records_date), null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(7.dp))
-                            Text(stringResource(if (filter.from == null) R.string.dw_dates else R.string.dw_date_range))
-                        }
+                    DayWellTopBar(R.string.history, onBack) {
+                        DayWellTextButton(
+                            stringResource(if (filter.from == null) R.string.dw_dates else R.string.dw_date_range),
+                            onClick = { chooseRange = true }, icon = R.drawable.ic_records_date,
+                        )
                     }
                     if (filter.from != null && filter.to != null) {
                         InputChip(
+                            shape = DayWellShapes.pill,
                             selected = true, onClick = { applyFilter(filter.copy(from = null, to = null)) },
                             label = { Text(stringResource(R.string.dw_range_label,
                                 filter.from.format(fullRecordDate), filter.to.format(fullRecordDate))) },
@@ -92,14 +90,12 @@ internal fun HistoryScreen(
                     }
                     val options = listOf(null to R.string.dw_all, RecordKind.SLEEP to R.string.sleep,
                         RecordKind.EXERCISE to R.string.exercise)
-                    Row(Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DayWellSpacing.iconGap)) {
                         options.forEach { (kind, title) ->
-                            FilterChip(
+                            DayWellFilterChip(
                                 selected = filter.kind == kind,
                                 onClick = { applyFilter(filter.copy(kind = kind)) },
                                 label = { Text(stringResource(title)) },
-                                shape = MaterialTheme.shapes.extraLarge,
                                 leadingIcon = if (kind == null) null else {
                                     { Icon(painterResource(if (kind == RecordKind.SLEEP) R.drawable.ic_dock_moon
                                         else R.drawable.ic_dock_run), null, Modifier.size(17.dp)) }
@@ -113,7 +109,7 @@ internal fun HistoryScreen(
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
             if (state.failure == HistoryFailure.REFRESH) {
-                item { RecordError(stringResource(R.string.dw_history_error), model::refresh) }
+                item { DayWellRetry(stringResource(R.string.dw_history_error), model::refresh) }
             }
             if (!state.loading && state.items.isEmpty() && state.failure != HistoryFailure.REFRESH) {
                 item {
@@ -148,10 +144,8 @@ internal fun HistoryScreen(
                     when {
                         state.appending -> LinearProgressIndicator(Modifier.fillMaxWidth())
                         state.failure == HistoryFailure.MORE ->
-                            RecordError(stringResource(R.string.dw_history_error), model::more)
-                        else -> OutlinedButton(onClick = model::more, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.dw_load_more))
-                        }
+                            DayWellRetry(stringResource(R.string.dw_history_error), model::more)
+                        else -> DayWellOutlinedButton(stringResource(R.string.dw_load_more), model::more)
                     }
                 }
             }

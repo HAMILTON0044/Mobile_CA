@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.daywell.app.R
+import com.daywell.app.ui.components.*
 
 /** @author A */
 internal data class GoalDraft(val hours: String, val minutes: String, val exercise: String) {
@@ -52,9 +53,9 @@ internal fun GoalsEditor(
         GoalField(minutes, R.string.goals_minutes, busy, draft.badSleep, Modifier.weight(1f)) { minutes = it }
     }
     if (draft.badSleep) Text(stringResource(R.string.goals_sleep_error), color = colors.error)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(420, 450, 480).forEach { length ->
-            FilterChip(
+            DayWellFilterChip(
                 selected = draft.sleep == length, enabled = !busy,
                 onClick = { hours = (length / 60).toString(); minutes = (length % 60).toString() },
                 label = { Text(goalLabel(length, true)) },
@@ -65,9 +66,9 @@ internal fun GoalsEditor(
     GoalTitle(R.string.exercise, !busy && exercise.isNotEmpty()) { exercise = "" }
     GoalField(exercise, R.string.goals_minutes, busy, draft.badExercise, Modifier.fillMaxWidth()) { exercise = it }
     if (draft.badExercise) Text(stringResource(R.string.goals_exercise_error), color = colors.error)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(15, 30, 60).forEach { length ->
-            FilterChip(
+            DayWellFilterChip(
                 selected = draft.activity == length, enabled = !busy,
                 onClick = { exercise = length.toString() },
                 label = { Text(goalLabel(length, false)) },
@@ -75,10 +76,11 @@ internal fun GoalsEditor(
         }
     }
     if (error != null) Text(stringResource(error), color = colors.error)
-    Button(
-        onClick = { onSave(goals) }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+    DayWellButton(
+        label = stringResource(if (busy) R.string.profile_saving else R.string.profile_save),
+        onClick = { onSave(goals) }, loading = busy,
         enabled = !busy && !draft.badSleep && !draft.badExercise && goals != current,
-    ) { Text(stringResource(if (busy) R.string.profile_saving else R.string.profile_save)) }
+    )
 }
 
 /** @author A */
@@ -86,7 +88,7 @@ internal fun GoalsEditor(
 private fun GoalTitle(label: Int, canClear: Boolean, clear: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        TextButton(onClick = clear, enabled = canClear) { Text(stringResource(R.string.goals_clear)) }
+        DayWellTextButton(stringResource(R.string.goals_clear), clear, enabled = canClear)
     }
 }
 
@@ -95,10 +97,10 @@ private fun GoalTitle(label: Int, canClear: Boolean, clear: () -> Unit) {
 private fun GoalField(
     text: String, label: Int, busy: Boolean, invalid: Boolean, modifier: Modifier, change: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    DayWellTextField(
         value = text, onValueChange = { if (it.all(Char::isDigit)) change(it) },
         modifier = modifier, enabled = !busy, singleLine = true,
-        shape = MaterialTheme.shapes.medium, label = { Text(stringResource(label)) },
+        label = { Text(stringResource(label)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = invalid,
     )
 }
