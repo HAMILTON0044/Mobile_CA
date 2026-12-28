@@ -38,6 +38,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 /** All requests terminate in the fixture. No account or network is needed. @author D */
 class DashboardHistoryTest {
     @get:Rule val ui = createComposeRule()
+    @Volatile private var savedChat = false
     private val duration = AtomicInteger(30)
 
     private fun fixture(): SessionApis {
@@ -49,6 +50,16 @@ class DashboardHistoryTest {
             val walk = run.copy(id = 2, activity = "Walking", durationMin = 45)
             val sleep = run.copy(id = 1, kind = RecordKind.SLEEP, activity = null, durationMin = 390)
             val body = when (request.url.encodedPath) {
+                "/chat/messages" -> {
+                    savedChat = true
+                    """{"reply":"Fixture answer","sessionId":"sample","id":1}"""
+                }
+                "/chat/sessions" -> if (savedChat)
+                    """[{"sessionId":"sample","title":"My test question","lastId":1}]""" else "[]"
+                "/chat/sessions/sample" -> if (request.method == "DELETE") {
+                    savedChat = false
+                    ""
+                } else """[{"id":1,"question":"My test question","answer":"Fixture answer"}]"""
                 "/profile" -> """{"email":"user@example.com","details":{"displayName":"Alex","avatar":"dawn"},"otherSessions":0}"""
                 "/goals" -> """{"sleepMin":480,"exerciseMin":90}"""
                 "/records/3" -> gson.toJson(run)
@@ -68,11 +79,57 @@ class DashboardHistoryTest {
         val api = Retrofit.Builder().baseUrl("https://daywell.invalid/").client(client)
             .addConverterFactory(GsonConverterFactory.create()).build()
         return SessionApis(api.create(AuthApi::class.java), api.create(RecordApi::class.java),
-            api.create(ProfileApi::class.java), api.create(GoalsApi::class.java))
+            api.create(ProfileApi::class.java), api.create(GoalsApi::class.java),
+            api.create(com.daywell.app.feature.chat.ChatApi::class.java))
     }
 
     private fun awaitText(text: String) {
         ui.waitUntil(10_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** @author lycalyc */
+    @Test fun chatRestoresAndKeepsNewChatSeparate() {
+        val apis = fixture()
+        ui.setContent {
+            DayWellTheme {
+                CompositionLocalProvider(LocalRecordApi provides apis.records) { SignedInNavigation(apis) {} }
+            }
+        }
+        awaitText("75 min")
+        ui.onNodeWithText("DayWell AI").performScrollTo().performClick()
+        awaitText("How can I help?")
+        val send = ui.onNodeWithContentDescription("Send message")
+        send.assertIsNotEnabled()
+        ui.onNodeWithText("How do I set a realistic goal?").performScrollTo().performClick()
+        val input = ui.onNodeWithTag("chat_input")
+        input.assertTextContains("How do I set a realistic goal?")
+        input.performTextReplacement("   ")
+        send.assertIsNotEnabled()
+        input.performTextReplacement("My test question")
+        send.performClick()
+        awaitText("Fixture answer")
+        ui.onNodeWithText("My test question").assertExists()
+        send.assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Back").performClick()
+        awaitText("75 min")
+        ui.onNodeWithText("DayWell AI").performScrollTo().performClick()
+        awaitText("Fixture answer")
+        ui.onNodeWithText("New chat").performClick()
+        awaitText("How can I help?")
+        ui.onNodeWithText("My test question").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Chat history").performClick()
+        ui.onNodeWithText("My test question").performClick()
+        awaitText("Fixture answer")
+        ui.onNodeWithContentDescription("Chat history").performClick()
+        ui.onNodeWithText("Delete current chat").performClick()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.onNodeWithText("Fixture answer").assertExists()
+        ui.onNodeWithContentDescription("Chat history").performClick()
+        ui.onNodeWithText("Delete current chat").performClick()
+        ui.onNodeWithText("Delete").performClick()
+        awaitText("How can I help?")
+        ui.onNodeWithContentDescription("Chat history").performClick()
+        awaitText("No saved conversations yet.")
     }
 
     @Test fun homeReturnsToDashboardAfterGoalsAndTabSwitches() {

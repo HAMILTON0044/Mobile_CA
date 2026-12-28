@@ -29,6 +29,7 @@ import com.daywell.app.feature.auth.AuthState
 import com.daywell.app.feature.auth.AuthViewModel
 import com.daywell.app.feature.auth.LoginScreen
 import com.daywell.app.feature.auth.RestoreErrorScreen
+import com.daywell.app.feature.chat.ChatScreen
 import com.daywell.app.feature.dashboard.DashboardScreen
 import com.daywell.app.feature.exercise.ExerciseNavigation
 import com.daywell.app.feature.exercise.ExerciseScreen
@@ -103,9 +104,11 @@ internal fun SignedInNavigation(apis: SessionApis, onLogout: () -> Unit) {
                         nav.clearBackStack(Routes.HISTORY)
                         nav.selectTab(Routes.HISTORY)
                     },
+                    onChat = { nav.navigate(Routes.CHAT) { launchSingleTop = true } },
                     onRecord = ::openRecord,
                 )
             }
+            composable(Routes.CHAT) { ChatScreen(apis.chat) { nav.popBackStack() } }
             sleepDestinations(nav, apis.goals, ::openRecord)
             composable(Routes.EXERCISE) {
                 ExerciseNavigation(onBack = { nav.popBackStack() }, goals = apis.goals,

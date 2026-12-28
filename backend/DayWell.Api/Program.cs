@@ -1,4 +1,5 @@
 using static DayWell.ApiResults;
+using DayWell.Chat;
 using DayWell.Exercise;
 using System.Threading.RateLimiting;
 using DayWell.Auth;
@@ -20,6 +21,8 @@ builder.Services.AddSingleton<AuthStore>();
 builder.Services.AddSingleton<ProfileStore>();
 builder.Services.AddSingleton<ExerciseStore>();
 builder.Services.AddHostedService<ExerciseSchema>();
+builder.Services.AddSingleton<ChatStore>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ChatStore>());
 
 if (args.Contains("--init"))
 {
@@ -35,9 +38,14 @@ if (key.Length < 32) throw new InvalidOperationException("Set Jwt__Key to at lea
 var tokens = new SessionTokens(new SymmetricSecurityKey(key));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(tokens.Configure);
 builder.Services.AddAuthorization();
+builder.Services.AddHttpClient<WellnessClient>(client => client.Timeout = TimeSpan.FromSeconds(35))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = 429;
+    options.AddPolicy("chat", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst("sub")?.Value ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "local",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
@@ -69,13 +77,15 @@ app.UseStatusCodePages(status =>
     };
     return Error(ctx, ctx.Response.StatusCode, code, detail).ExecuteAsync(ctx);
 });
-app.UseRateLimiter();
+// Rate-limit chat by the verified user ID.
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapAuth(tokens, app.Configuration);
 api.MapProfileAndGoals();
 api.MapExerciseRecords();
+api.MapChat();
 
 app.Run();
