@@ -27,8 +27,15 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<ChatStore>());
 if (args.Contains("--init"))
 {
     await using var setup = builder.Build();
+    if (args.Contains("--reset-local-demo"))
+    {
+        await LocalDemo.RunAsync(setup.Services, reset: true);
+        return;
+    }
     await setup.Services.GetRequiredService<AuthStore>().InitializeAsync(builder.Configuration);
     await setup.Services.GetRequiredService<ProfileStore>().InitializeAsync();
+    if (args.Contains("--seed-local-demo"))
+        await LocalDemo.RunAsync(setup.Services, reset: false);
     Console.WriteLine("DayWell auth, profile and goals schemas are ready.");
     return;
 }

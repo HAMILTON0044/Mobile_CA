@@ -53,6 +53,14 @@ dotnet run --project backend/ChatChecks
 
 ## D 模块更新日志
 
+### 2026-12-28 · 统一团队演示账号和近 30 天健康记录
+
+分支 `feature/demo-data`。组员可在各自电脑上使用同一套演示账号和虚构数据，互相不会影响。账号、密码和操作步骤见下方的「团队演示账号与 30 天记录」。
+
+- **本地初始化**　[启动脚本](backend/Start-Local.ps1) 首次创建 Alex 的资料、每日目标以及 30 条睡眠和 30 条运动记录。重启保留手动修改，Bob 的随机密码和原有 JWT 登录流程不变。
+- **重置范围**　[重置脚本](backend/Reset-DemoData.ps1) 只处理由[初始化程序](backend/DayWell.Api/LocalDemo.cs) 标记的演示账号。保持后端运行，执行 `.\backend\Reset-DemoData.ps1` 可按当天日期重建样例。已自行注册的同名账号不会被覆盖。
+- **验证**　在 Pixel 10 Pro XL 上核对了首页、历史和目标页。当天睡眠为 7 小时 30 分钟，运动共 45 分钟。修改目标并删除一条记录后，重启保留了 59 条记录，重置后恢复到 60 条。其他账号的资料、目标和记录保持不变。
+
 ### 2026-12-22 · 统一运动和睡眠页面，调整玻璃底栏
 
 - **录入、编辑与详情**　**Log exercise** 和 **Log sleep** 共用返回箭头、History 入口、日期选择器、备注框、操作按钮和确认弹窗。运动保留分钟输入和时分换算，睡眠保留小时与分钟分栏。运动表单有改动时，进入历史前仍会询问是否放弃修改。睡眠表单从历史返回后仍保留草稿。
@@ -105,9 +113,21 @@ pwsh -NoProfile -File .\backend\Start-Local.ps1
 pwsh -NoProfile -File .\backend\Start-Local.ps1 -ShowAccounts
 ```
 
-新环境默认只创建 `bob@example.com`，密码在本机随机生成。双账号联调请用 `-TestData`。第二条命令仅在本机终端显示账号密码，请勿录屏或提交密码。多设备时在 `reverse` 前加 `-s 设备序列号`。用 Ctrl+C 结束窗口 1，或从窗口 2 运行 `pwsh -NoProfile -File .\backend\Start-Local.ps1 -Stop`。
+普通启动会保留 `bob@example.com` 的本机随机密码，并初始化下方的团队演示账号。`-Test` 和 `-TestData` 继续使用独立的 Alice、Bob 测试库。`-ShowAccounts` 会显示本机账号信息，请勿录屏或分享 Bob 的密码。多设备时在 `reverse` 前加 `-s 设备序列号`。用 Ctrl+C 结束窗口 1，或从窗口 2 运行 `pwsh -NoProfile -File .\backend\Start-Local.ps1 -Stop`。
 
 脚本在 `127.0.0.1:13306` 启动独立的 MySQL 实例，在 `127.0.0.1:5080` 启动 API。数据、当前 Windows 用户加密的密钥文件和日志保存在被 Git 忽略的 `.tools/daywell-local/`。重启保留数据，原有 MySQL 服务保持不变。**不要把 .tools、构建产物或密钥打入提交 ZIP。**
+
+### 团队演示账号与 30 天记录（仅限本地）
+
+第一次使用本分支时重启 `Start-Local.ps1`，等到出现 `DayWell ready`。在手机上退出原账号，用 **`demo@daywell.com`** 和 **`DayWell@2026`** 登录。此密码公开，仅用于本地虚构数据。每个人的数据都保存在自己的电脑上。
+
+- Alex 的每日目标为睡眠 8 小时、运动 60 分钟。以新加坡日期为准，首次创建时生成当天和前 29 天的 30 条睡眠、30 条运动记录，包含 4 个休息日和 4 个双运动日。当天睡眠 7 小时 30 分，跑步 30 分钟、散步 15 分钟。
+- 普通重启保留手动修改，不会滚动补数据。若该邮箱已由用户自行注册，脚本会跳过，重置也会拒绝操作。
+- 需要重新演示时，保持本地后端运行，在仓库根目录另开 PowerShell 7 执行下方命令。可加 `-WhatIf` 预览。**重置会替换 Demo 的个人资料、目标及全部睡眠和运动记录**，以执行日重新生成 30 天数据。账号、登录会话和其他用户保持不变。完成后回到首页刷新。
+
+```powershell
+.\backend\Reset-DemoData.ps1
+```
 
 ### 团队分支与自动检查
 
