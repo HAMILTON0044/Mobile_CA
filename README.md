@@ -53,6 +53,15 @@ dotnet run --project backend/ChatChecks
 
 ## D 模块更新日志
 
+### 2026-12-28 · 第二阶段 UI 统一与全页面适配
+
+分支 `feature/ui-design-system`。本次改动集中在 Android 界面和测试，保留 dyz 的玻璃底栏、快捷录入动画和原有山景插画。后端、数据库和 API 无需调整。
+
+- **2.1 全局主题**　[DayWell 主题](android/app/src/main/java/com/daywell/app/ui/theme) 统一浅色与深色配色、字号、字重、圆角和间距。明暗模式跟随系统，品牌色不随壁纸变化。睡眠和运动卡片分别沿用深蓝夜景与薄荷绿日景。
+- **2.2 公共组件**　[公共组件](android/app/src/main/java/com/daywell/app/ui/components) 统一顶部导航、按钮、输入框、日期选择、筛选标签、记录卡、确认弹窗、空状态和错误重试。主按钮最低 52 dp，次按钮和返回键最低 48 dp。历史筛选的快捷选项简写为 Today、7 days、30 days，日期范围计算保持不变。
+- **2.3 页面适配**　窄屏或大字体下，首页概览卡可上下排列，记录时长可移到名称下方，目标图表可按天分行。目标页标题明确显示最近 7 天。个人资料与账户信息分组展示，睡眠和运动共用详情卡片。登录、注册、表单和聊天页调整了间距、文本换行及键盘展开时的布局。
+- **验证**　Android Debug 构建成功，26 项单元测试和 14 项 Pixel 界面测试通过。新增[配色对比度测试](android/app/src/test/java/com/daywell/app/ui/theme/DayWellThemeTest.kt)、[公共组件测试](android/app/src/androidTest/java/com/daywell/app/DayWellComponentsTest.kt)和[首页窄屏回归测试](android/app/src/androidTest/java/com/daywell/app/DashboardHistoryTest.kt)。在 Pixel 10 Pro XL 上检查了深浅色显示、日期筛选、记录详情和软键盘展开时的睡眠备注及聊天输入框。
+
 ### 2026-12-28 · 修复运动进度卡重复请求
 
 - **修复**　新增和详情页的运动进度卡按所选日期加载目标和当日记录。修改运动类型、时长或备注时在本地更新预览，切换日期或点击重试才重新查询。登录会话切换仍由导航层隔离。

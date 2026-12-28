@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -29,6 +28,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.daywell.app.R
+import com.daywell.app.ui.components.*
+import com.daywell.app.ui.theme.DayWellColors
+import com.daywell.app.ui.theme.DayWellSpacing
 
 /** @author D, A */
 @Composable
@@ -92,8 +94,8 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
             fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(stringResource(if (register) R.string.auth_short else R.string.auth_description), color = colors.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
-        OutlinedTextField(
+        Spacer(Modifier.height(DayWellSpacing.sectionGap))
+        DayWellTextField(
             value = email,
             onValueChange = {
                 val input = emailInput(it)
@@ -117,42 +119,36 @@ internal fun LoginScreen(state: AuthState.Login, onLogin: (String, String, Boole
                     Text("×", style = MaterialTheme.typography.headlineSmall)
                 }
             }),
-            shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(DayWellSpacing.fieldGap))
         PasswordField(
             password, R.string.auth_password, passwordError, enabled, submit,
             onEdit = { dismissed = true },
             next = register, visible = visible, onToggle = { visible = !visible },
         )
         if (register) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(DayWellSpacing.fieldGap))
             PasswordField(confirm, R.string.auth_confirm, confirmError, enabled, submit,
                 onEdit = { dismissed = true })
         }
         if (message != null && message != emailError && message != passwordError) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(DayWellSpacing.fieldGap))
             Text(stringResource(message), color = colors.error, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = submit, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = enabled) {
-            if (state.submitting) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-            }
-            Text(stringResource(when {
+        Spacer(Modifier.height(DayWellSpacing.sectionGap))
+        DayWellButton(
+            label = stringResource(when {
                 state.submitting && register -> R.string.auth_creating
                 state.submitting -> R.string.auth_submitting
                 register -> R.string.auth_register
                 else -> R.string.auth_submit
             }),
-                style = MaterialTheme.typography.titleMedium)
-        }
-        TextButton(onClick = toggle, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(if (register) R.string.auth_return else R.string.auth_register))
-        }
+            onClick = submit, enabled = enabled, loading = state.submitting,
+        )
+        DayWellTextButton(stringResource(if (register) R.string.auth_return else R.string.auth_register),
+            onClick = toggle, enabled = enabled, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -174,7 +170,7 @@ private fun PasswordField(
     submit: () -> Unit, onEdit: () -> Unit, next: Boolean = false,
     visible: Boolean = false, onToggle: (() -> Unit)? = null,
 ) {
-    OutlinedTextField(
+    DayWellTextField(
         value = input.value,
         onValueChange = { input.update(it); onEdit() },
         modifier = Modifier.fillMaxWidth(),
@@ -183,7 +179,6 @@ private fun PasswordField(
         enabled = enabled,
         isError = error != null,
         supportingText = fieldMessage(error),
-        shape = MaterialTheme.shapes.medium,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password,
             imeAction = if (next) ImeAction.Next else ImeAction.Done),
@@ -207,19 +202,19 @@ internal fun RestoreErrorScreen(onRetry: () -> Unit, onLogout: () -> Unit) {
     AuthLayout {
         Text(stringResource(R.string.auth_restore_error))
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.auth_retry)) }
-        TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back_to_login)) }
+        DayWellButton(stringResource(R.string.auth_retry), onRetry)
+        DayWellTextButton(stringResource(R.string.back_to_login), onLogout, Modifier.fillMaxWidth())
     }
 }
 
 /** @author A */
 @Composable
 private fun AuthLayout(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp, vertical = 24.dp),
+                    .padding(horizontal = DayWellSpacing.screenHorizontal, vertical = DayWellSpacing.sectionGap),
                 content = content,
             )
         }
@@ -233,7 +228,7 @@ private fun Sunrise() {
     Canvas(Modifier.fillMaxWidth().aspectRatio(2.65f)) {
         val w = size.width
         val h = size.height
-        drawCircle(Color(0xFFFFB650), h * .25f, Offset(w * .7f, h * .43f))
+        drawCircle(DayWellColors.Sunrise, h * .25f, Offset(w * .7f, h * .43f))
         drawPath(Path().apply {
             moveTo(0f, h * .68f)
             cubicTo(w * .38f, h * .84f, w * .56f, h * .23f, w, h * .48f)
@@ -248,6 +243,6 @@ private fun Sunrise() {
         drawPath(Path().apply {
             moveTo(w * .23f, h * .485f)
             cubicTo(w * .48f, h * .63f, w * .15f, h * .6f, w * .4f, h * .8f)
-        }, colors.surface, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        }, colors.background, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
     }
 }

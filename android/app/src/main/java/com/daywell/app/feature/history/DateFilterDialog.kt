@@ -1,8 +1,6 @@
 package com.daywell.app.feature.history
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -11,8 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.daywell.app.R
 import com.daywell.app.data.repository.RecordFilter
-import com.daywell.app.ui.components.fullRecordDate
-import com.daywell.app.ui.components.RecordDayPicker
+import com.daywell.app.ui.components.*
 import java.time.LocalDate
 
 /** Material date pickers encode a calendar day at midnight UTC, regardless of device zone. @author D */
@@ -37,33 +34,25 @@ internal fun DateFilterDialog(
         return
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dw_date_range)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(1 to R.string.dw_today, 7 to R.string.dw_week, 30 to R.string.dw_month).forEach { (days, label) ->
-                        val first = today.minusDays(days - 1L)
-                        FilterChip(selected = first == start && end == today,
-                            onClick = { start = first; end = today }, label = { Text(stringResource(label)) })
-                    }
+    DayWellDialog(
+        title = R.string.dw_date_range, confirm = R.string.dw_apply, cancel = android.R.string.cancel,
+        onDismiss = onDismiss, canConfirm = end >= start,
+        onConfirm = { onApply(filter.copy(from = start, to = end)) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1 to R.string.dw_today, 7 to R.string.dw_week, 30 to R.string.dw_month).forEach { (days, label) ->
+                    val first = today.minusDays(days - 1L)
+                    DayWellFilterChip(selected = first == start && end == today,
+                        onClick = { start = first; end = today }, label = { Text(stringResource(label)) })
                 }
-                listOf(true to R.string.dw_from, false to R.string.dw_to).forEach { (first, label) ->
-                    OutlinedButton(onClick = { pickingStart = first }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(label))
-                        Spacer(Modifier.weight(1f))
-                        Text((if (first) start else end).format(fullRecordDate))
-                    }
+            }
+            listOf(true to R.string.dw_from, false to R.string.dw_to).forEach { (first, label) ->
+                DayWellDateButton((if (first) start else end).format(fullRecordDate), prefix = stringResource(label)) {
+                    pickingStart = first
                 }
-                if (end < start) Text(stringResource(R.string.dw_invalid_dates), color = MaterialTheme.colorScheme.error)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onApply(filter.copy(from = start, to = end)) }, enabled = end >= start) {
-                Text(stringResource(R.string.dw_apply))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
-    )
+            if (end < start) Text(stringResource(R.string.dw_invalid_dates), color = MaterialTheme.colorScheme.error)
+        }
+    }
 }

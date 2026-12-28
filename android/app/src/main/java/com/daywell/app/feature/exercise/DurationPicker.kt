@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.daywell.app.R
+import com.daywell.app.ui.components.*
 
 internal fun exerciseMinutes(hours: String, minutes: String): Int? {
     if (hours.isEmpty() && minutes.isEmpty()) return null
@@ -29,30 +30,24 @@ internal fun DurationPicker(value: String, enabled: Boolean, apply: (String) -> 
     var hours by rememberSaveable { mutableStateOf((current / 60).takeIf { it > 0 }?.toString().orEmpty()) }
     var minutes by rememberSaveable { mutableStateOf((current % 60).takeIf { it > 0 }?.toString().orEmpty()) }
     val total = exerciseMinutes(hours, minutes)
-    AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(stringResource(R.string.ex_duration_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    OutlinedTextField(hours, { hours = it }, Modifier.weight(1f), singleLine = true,
-                        keyboardOptions = keyboard, label = { Text(stringResource(R.string.ex_hours)) })
-                    OutlinedTextField(minutes, { minutes = it }, Modifier.weight(1f), singleLine = true,
-                        keyboardOptions = keyboard, label = { Text(stringResource(R.string.ex_mins)) })
-                }
-                if (total != null) Text(stringResource(R.string.ex_minutes, total))
-                else Text(stringResource(R.string.ex_duration_error))
+    DayWellDialog(
+        title = R.string.ex_duration_title, confirm = R.string.ex_apply, cancel = R.string.ex_cancel,
+        canConfirm = total != null, onDismiss = { open = false },
+        onConfirm = {
+            total?.let { apply(it.toString()) }
+            open = false
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
+                DayWellTextField(hours, { hours = it }, Modifier.weight(1f), singleLine = true,
+                    keyboardOptions = keyboard, label = { Text(stringResource(R.string.ex_hours)) })
+                DayWellTextField(minutes, { minutes = it }, Modifier.weight(1f), singleLine = true,
+                    keyboardOptions = keyboard, label = { Text(stringResource(R.string.ex_mins)) })
             }
-        },
-        confirmButton = {
-            Button(enabled = total != null, onClick = {
-                total?.let { apply(it.toString()) }
-                open = false
-            }) { Text(stringResource(R.string.ex_apply)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { open = false }) { Text(stringResource(R.string.ex_cancel)) }
+            if (total != null) Text(stringResource(R.string.ex_minutes, total))
+            else Text(stringResource(R.string.ex_duration_error))
         }
-    )
+    }
 }

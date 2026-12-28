@@ -19,10 +19,8 @@ import com.daywell.app.core.network.RecordApi
 import com.daywell.app.core.recordToday
 import com.daywell.app.feature.goals.GoalsApi
 import com.daywell.app.navigation.LocalRecordApi
-import com.daywell.app.ui.components.RecordCard
-import com.daywell.app.ui.components.RecordLandscapePanel
-import com.daywell.app.ui.components.RecordTopBar
-import com.daywell.app.ui.components.dayLabel
+import com.daywell.app.ui.components.*
+import com.daywell.app.ui.theme.DayWellSpacing
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
@@ -105,22 +103,24 @@ private fun ExerciseList(api: RecordApi, goals: GoalsApi?, back: () -> Unit, add
             loading = false
         }
     }
-    Column(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
-        RecordTopBar(R.string.ex_history, back) {
-            TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.ex_reload)) }
+    Column(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = DayWellSpacing.maxContentWidth)
+        .fillMaxWidth().padding(horizontal = DayWellSpacing.screenHorizontal)) {
+        DayWellTopBar(R.string.ex_history, back) {
+            DayWellTextButton(stringResource(R.string.ex_reload), { refresh++ }, enabled = !loading)
         }
+        Spacer(Modifier.height(DayWellSpacing.titleGap))
         val listModifier = if (rows == null) Modifier else Modifier.testTag("recordsReady")
         val incompleteDay = rows?.lastOrNull()?.recordDay?.takeIf { cursor != null }
         val todayDate = recordToday()
         val today = todayDate.toString()
         val groups = remember(rows) { rows.orEmpty().groupBy { it.recordDay } }
-        LazyColumn(listModifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(listModifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DayWellSpacing.cardGap)) {
             if (rows != null && (incompleteDay == null || incompleteDay < today)) {
                 item { ExerciseProgress(groups[today].orEmpty().sumOf { it.durationMin }, target, goalLoaded) }
             }
             when {
                 rows == null -> Unit
-                rows.isNullOrEmpty() -> item { Text(stringResource(R.string.ex_empty), Modifier.padding(vertical = 16.dp)) }
+                rows.isNullOrEmpty() -> item { DayWellEmptyState(stringResource(R.string.ex_empty), icon = R.drawable.ic_dock_run) }
                 else -> groups.forEach { (day, group) ->
                     item {
                         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
@@ -135,17 +135,15 @@ private fun ExerciseList(api: RecordApi, goals: GoalsApi?, back: () -> Unit, add
                     }
                 }
             }
-            if (error != 0) item { Text(stringResource(error), color = MaterialTheme.colorScheme.error) }
+            if (error != 0) item { DayWellError(stringResource(error)) }
             if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             else if (cursor != null) item {
-                TextButton(onClick = { pageRequest++ }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(if (error == 0) R.string.ex_more else R.string.ex_reload))
-                }
+                DayWellOutlinedButton(stringResource(if (error == 0) R.string.ex_more else R.string.ex_reload),
+                    onClick = { pageRequest++ })
             }
         }
-        Button(onClick = add, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp)) {
-            Text(stringResource(R.string.ex_add))
-        }
+        DayWellButton(stringResource(R.string.ex_add), add,
+            Modifier.fillMaxWidth().padding(vertical = DayWellSpacing.cardGap))
     }
 }
 
@@ -155,14 +153,14 @@ private fun ExerciseProgress(total: Int, target: Int?, goalLoaded: Boolean) {
     RecordLandscapePanel(sleep = false) {
         Text(stringResource(R.string.ex_goal), style = MaterialTheme.typography.titleMedium)
         if (target != null && target > 0) {
-            Text(stringResource(R.string.ex_progress, total, target), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.ex_progress, total, target), style = MaterialTheme.typography.headlineSmall)
             LinearProgressIndicator(progress = { (total.toFloat() / target).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth(), color = LocalContentColor.current,
                 trackColor = LocalContentColor.current.copy(alpha = .16f))
             Text(if (total >= target) stringResource(R.string.ex_reached)
                 else stringResource(R.string.ex_remaining, target - total))
         } else {
-            Text(stringResource(R.string.ex_minutes, total), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.ex_minutes, total), style = MaterialTheme.typography.headlineSmall)
             if (goalLoaded) Text(stringResource(R.string.ex_no_goal))
         }
     }

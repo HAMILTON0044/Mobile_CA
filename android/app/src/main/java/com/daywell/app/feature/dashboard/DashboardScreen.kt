@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -14,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +33,9 @@ import com.daywell.app.feature.chat.ChatEntry
 import com.daywell.app.feature.goals.goalLabel
 import com.daywell.app.feature.profile.ProfileAvatar
 import com.daywell.app.ui.components.*
+import com.daywell.app.ui.theme.DayWellColors
+import com.daywell.app.ui.theme.DayWellShapes
+import com.daywell.app.ui.theme.DayWellSpacing
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.ZoneId
@@ -63,22 +66,35 @@ internal fun DashboardScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+            Modifier.widthIn(max = DayWellSpacing.maxContentWidth).fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = DayWellSpacing.screenHorizontal)
+                .padding(top = DayWellSpacing.screenTop, bottom = DayWellSpacing.screenBottom),
         ) {
             DashboardHeader(state, onProfile, onReturnToLogin)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(DayWellSpacing.sectionGap))
             SectionTitle(stringResource(R.string.dw_overview), stringResource(R.string.goals_title), onGoals)
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SummaryPanel(true, state.today?.sleepMin, state.goals?.sleepMin, onSleep, Modifier.weight(1f))
-                SummaryPanel(false, state.today?.exerciseMin, state.goals?.exerciseMin, onExercise, Modifier.weight(1f))
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val minCardWidth = 36.dp + 130.dp * LocalDensity.current.fontScale
+                if (maxWidth >= minCardWidth * 2 + DayWellSpacing.cardGap) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(DayWellSpacing.cardGap)) {
+                        SummaryPanel(true, state.today?.sleepMin, state.goals?.sleepMin, onSleep, Modifier.weight(1f))
+                        SummaryPanel(false, state.today?.exerciseMin, state.goals?.exerciseMin, onExercise, Modifier.weight(1f))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(DayWellSpacing.cardGap)) {
+                        SummaryPanel(true, state.today?.sleepMin, state.goals?.sleepMin, onSleep, Modifier.fillMaxWidth())
+                        SummaryPanel(false, state.today?.exerciseMin, state.goals?.exerciseMin, onExercise, Modifier.fillMaxWidth())
+                    }
+                }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(DayWellSpacing.cardGap))
             ChatEntry(onChat)
             if (state.failed && !state.loading) {
-                RecordError(stringResource(R.string.dw_refresh_error), model::refresh)
+                Spacer(Modifier.height(DayWellSpacing.cardGap))
+                DayWellRetry(stringResource(R.string.dw_refresh_error), model::refresh)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DayWellSpacing.sectionGap))
             SectionTitle(stringResource(R.string.dw_recent), stringResource(R.string.dw_view_all), onHistory)
             val recent = state.recent
             when {
@@ -88,7 +104,7 @@ internal fun DashboardScreen(
                     stringResource(R.string.dw_no_records), stringResource(R.string.dw_start),
                     stringResource(R.string.dw_log), onExercise,
                 )
-                else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                else -> Column(verticalArrangement = Arrangement.spacedBy(DayWellSpacing.cardGap)) {
                     recent.forEach { item ->
                         RecordCard(item, dayLabel(LocalDate.parse(item.recordDay), state.date)) { onRecord(item) }
                     }
@@ -110,7 +126,7 @@ private fun DashboardHeader(state: DashboardState, onProfile: () -> Unit, onLogo
     val label = stringResource(R.string.dw_account)
     var expanded by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DayWellSpacing.compact)) {
             Text(state.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(if (name == null) greeting else stringResource(R.string.dw_greeting, greeting, name),
@@ -134,24 +150,24 @@ private fun DashboardHeader(state: DashboardState, onProfile: () -> Unit, onLogo
 /** @author D */
 @Composable
 private fun SectionTitle(title: String, action: String, onClick: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = DayWellSpacing.compact), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold)
-        TextButton(onClick = onClick) { Text(action) }
+        DayWellTextButton(action, onClick)
     }
 }
 
 /** @author D */
 @Composable
 private fun SummaryPanel(sleep: Boolean, minutes: Int?, target: Int?, onClick: () -> Unit, modifier: Modifier) {
-    val sky = if (sleep) Color(0xff263767) else Color(0xffd9f3e6)
-    val ink = if (sleep) Color.White else Color(0xff123f36)
+    val sky = if (sleep) DayWellColors.Night else DayWellColors.Mint
+    val ink = if (sleep) Color.White else DayWellColors.Pine
     Surface(
         onClick = onClick, color = sky, contentColor = ink,
-        modifier = modifier.fillMaxHeight(), shape = RoundedCornerShape(24.dp),
+        modifier = modifier.fillMaxHeight(), shape = DayWellShapes.landscape,
     ) {
         Column {
-            Column(Modifier.padding(start = 16.dp, end = 14.dp, top = 16.dp)) {
+            Column(Modifier.padding(horizontal = DayWellSpacing.cardPadding).padding(top = DayWellSpacing.cardPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (sleep) R.string.sleep else R.string.exercise),
                         Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -164,7 +180,7 @@ private fun SummaryPanel(sleep: Boolean, minutes: Int?, target: Int?, onClick: (
                 Spacer(Modifier.height(10.dp))
                 Text(if (minutes == null) stringResource(R.string.dw_missing) else goalLabel(minutes, sleep),
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(DayWellSpacing.compact))
                 Text(when {
                     target != null -> stringResource(R.string.dw_goal, goalLabel(target, sleep))
                     sleep && minutes == null -> stringResource(R.string.dw_no_sleep)
@@ -190,7 +206,7 @@ private fun CardHills(night: Boolean, sky: Color) {
         val h = size.height
         val center = Offset(w * .72f, h * .37f)
         val radius = minOf(w * .105f, h * .22f)
-        drawCircle(if (night) Color(0xffffe6a8) else Color(0xffffb447), radius, center)
+        drawCircle(if (night) DayWellColors.Moon else DayWellColors.Sunrise, radius, center)
         if (night) {
             drawCircle(sky, radius * .93f, center + Offset(radius * .46f, -radius * .3f))
             for ((x,y) in listOf(.15f to .32f, .45f to .17f, .91f to .28f, .53f to .44f, .33f to .38f)) {

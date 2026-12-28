@@ -8,13 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.daywell.app.R
+import com.daywell.app.ui.theme.DayWellSpacing
 
 /** Fixed navigation with a scrollable form shared by sleep and exercise. @author D */
 @Composable
@@ -23,43 +20,25 @@ internal fun RecordEditorLayout(
     onHistory: (() -> Unit)?, status: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 20.dp)) {
-            RecordTopBar(title, onBack, enabled = !busy) {
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+        val compact = maxHeight < 360.dp
+        Column(Modifier.widthIn(max = DayWellSpacing.maxContentWidth).fillMaxSize().padding(horizontal = DayWellSpacing.screenHorizontal)) {
+            DayWellTopBar(title, onBack, enabled = !busy, compact = compact) {
                 if (onHistory != null) {
-                    TextButton(onClick = onHistory, enabled = !busy) {
-                        Icon(painterResource(R.drawable.ic_history), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.history))
-                    }
+                    DayWellTextButton(stringResource(R.string.history), onHistory, enabled = !busy, icon = R.drawable.ic_history)
                 }
             }
+            Spacer(Modifier.height(if (compact) DayWellSpacing.compact else DayWellSpacing.titleGap))
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            status()
             Column(
                 Modifier.weight(1f).fillMaxWidth()
                     .verticalScroll(key(editing) { rememberScrollState() })
-                    .padding(top = 6.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = content,
-            )
+                    .padding(top = DayWellSpacing.compact, bottom = DayWellSpacing.screenBottom),
+                verticalArrangement = Arrangement.spacedBy(DayWellSpacing.fieldGap),
+            ) {
+                status()
+                content()
+            }
         }
     }
-}
-
-/** @author D */
-@Composable
-internal fun RecordTopBar(
-    title: Int, onBack: () -> Unit, enabled: Boolean = true, actions: @Composable () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, enabled = enabled, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(R.drawable.ic_profile_back), stringResource(R.string.back))
-        }
-        Spacer(Modifier.weight(1f))
-        actions()
-    }
-    Text(stringResource(title), Modifier.semantics { heading() },
-        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(12.dp))
 }

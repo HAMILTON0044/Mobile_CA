@@ -1,9 +1,15 @@
 package com.daywell.app
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -98,6 +104,32 @@ class DashboardHistoryTest {
 
     private fun awaitText(text: String) {
         ui.waitUntil(10_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Exercise the signed-in layout without changing the Pixel's density or theme. @author D */
+    @Test fun narrowDashboardStacksCardsAndKeepsChatActionsReachable() {
+        val apis = fixture()
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalRecordApi provides apis.records,
+                LocalDensity provides Density(LocalDensity.current.density, 1.3f),
+            ) {
+                DayWellTheme(darkTheme = true) {
+                    Box(Modifier.width(320.dp)) { SignedInNavigation(apis) {} }
+                }
+            }
+        }
+        awaitText("75 min")
+        val sleep = ui.onNodeWithContentDescription("Log sleep").fetchSemanticsNode().positionInRoot
+        val exercise = ui.onNodeWithContentDescription("Add exercise").fetchSemanticsNode().positionInRoot
+        org.junit.Assert.assertTrue(exercise.y > sleep.y)
+        ui.onNodeWithText("DayWell AI").performScrollTo().performClick()
+        awaitText("How can I help?")
+        ui.onNodeWithContentDescription("New chat").assertIsDisplayed().assertHasClickAction()
+        ui.onNodeWithContentDescription("Chat history").assertIsDisplayed().assertHasClickAction()
+        ui.onNodeWithTag("chat_input").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").performClick()
+        awaitText("75 min")
     }
 
     /** @author lycalyc */

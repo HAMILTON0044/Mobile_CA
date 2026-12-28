@@ -1,7 +1,10 @@
 package com.daywell.app.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
@@ -90,7 +93,9 @@ internal fun SignedInNavigation(apis: SessionApis, onLogout: () -> Unit) {
     DayWellDock(route, nav::selectTab, record = { target ->
         nav.navigate(target) { launchSingleTop = true }
     }) { padding ->
-        NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.padding(padding)) {
+        // Scaffold already reserves system navigation space. Keep the separate dock clearance when the IME opens.
+        NavHost(nav, startDestination = Routes.HOME,
+            modifier = Modifier.padding(padding).consumeWindowInsets(WindowInsets.navigationBars)) {
             composable(Routes.HOME) {
                 DashboardScreen(
                     apis = apis,

@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -75,19 +76,16 @@ internal fun SleepScreen(
         onHistory = if (recordId == null) ({ onHistory(null) }) else null,
         status = {
             if (error != null) {
-                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text(stringResource(error))
-                        when {
-                            error == R.string.sl_duplicate || error == R.string.sl_request_conflict ->
-                                TextButton(onClick = { onHistory(form.day) }) { Text(stringResource(R.string.sl_existing)) }
-                            error == R.string.sl_missing ->
-                                TextButton(onClick = onBack) { Text(stringResource(R.string.ex_return)) }
-                            error == R.string.ex_conflict || (recordId != null && vm.record == null) ->
-                                TextButton(onClick = { if (vm.dirty) prompt = Confirmation.RELOAD else vm.load() }) {
-                                    Text(stringResource(R.string.ex_reload))
-                                }
-                        }
+                DayWellError(stringResource(error)) {
+                    when {
+                        error == R.string.sl_duplicate || error == R.string.sl_request_conflict ->
+                            TextButton(onClick = { onHistory(form.day) }) { Text(stringResource(R.string.sl_existing)) }
+                        error == R.string.sl_missing ->
+                            TextButton(onClick = onBack) { Text(stringResource(R.string.ex_return)) }
+                        error == R.string.ex_conflict || (recordId != null && vm.record == null) ->
+                            TextButton(onClick = { if (vm.dirty) prompt = Confirmation.RELOAD else vm.load() }) {
+                                Text(stringResource(R.string.ex_reload))
+                            }
                     }
                 }
             }
@@ -122,17 +120,17 @@ private fun SleepFields(form: SleepForm, enabled: Boolean, change: (SleepForm) -
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
-            OutlinedTextField(form.hours, { change(form.copy(hours = it)) }, Modifier.weight(1f),
-                label = { Text(stringResource(R.string.goals_hours)) }, keyboardOptions = keyboard,
-                singleLine = true, enabled = enabled, isError = invalid, shape = MaterialTheme.shapes.medium)
-            OutlinedTextField(form.minutes, { change(form.copy(minutes = it)) }, Modifier.weight(1f),
+            DayWellTextField(form.hours, { change(form.copy(hours = it)) }, Modifier.weight(1f),
+                label = { Text(stringResource(R.string.goals_hours)) }, keyboardOptions = keyboard.copy(imeAction = ImeAction.Next),
+                singleLine = true, enabled = enabled, isError = invalid)
+            DayWellTextField(form.minutes, { change(form.copy(minutes = it)) }, Modifier.weight(1f),
                 label = { Text(stringResource(R.string.goals_minutes)) }, keyboardOptions = keyboard,
-                singleLine = true, enabled = enabled, isError = invalid, shape = MaterialTheme.shapes.medium)
+                singleLine = true, enabled = enabled, isError = invalid)
         }
         if (invalid) Text(stringResource(R.string.goals_sleep_error), color = MaterialTheme.colorScheme.error)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(420, 450, 480).forEach { length ->
-                FilterChip(selected = form.duration == length, enabled = enabled,
+                DayWellFilterChip(selected = form.duration == length, enabled = enabled,
                     onClick = { change(form.copy(hours = (length / 60).toString(), minutes = (length % 60).toString())) },
                     label = { Text(goalLabel(length, true)) })
             }

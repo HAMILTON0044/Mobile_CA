@@ -1,6 +1,6 @@
 package com.daywell.app
 
-import androidx.compose.material3.MaterialTheme
+import com.daywell.app.ui.theme.DayWellTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.daywell.app.feature.auth.AuthState
@@ -15,7 +15,7 @@ class LoginScreenTest {
 
     @Test
     fun longAddressExpandsTheEmailField() {
-        ui.setContent { MaterialTheme { LoginScreen(AuthState.Login()) { _, _, _ -> } } }
+        ui.setContent { DayWellTheme { LoginScreen(AuthState.Login()) { _, _, _ -> } } }
         val email = ui.onAllNodes(hasSetTextAction())[0]
         val initialHeight = email.fetchSemanticsNode().size.height
         val address = "a".repeat(64) + "@" + "example.".repeat(16) + "org"
@@ -27,7 +27,7 @@ class LoginScreenTest {
     @Test
     fun pasteExplainsWhatWasKeptAndSubmitsOnlyTheAddress() {
         var sent: String? = null
-        ui.setContent { MaterialTheme { LoginScreen(AuthState.Login()) { email, _, _ -> sent = email } } }
+        ui.setContent { DayWellTheme { LoginScreen(AuthState.Login()) { email, _, _ -> sent = email } } }
         val fields = ui.onAllNodes(hasSetTextAction())
         fields[0].performTextInput("name@example.org\nPassword\tinvalid-example")
         ui.onNodeWithText("Kept only", substring = true, useUnmergedTree = true).assertIsDisplayed()
@@ -39,7 +39,7 @@ class LoginScreenTest {
     @Test
     fun registrationBlocksInvalidAddressAndMismatchedPasswords() {
         var registered = false
-        ui.setContent { MaterialTheme { LoginScreen(AuthState.Login()) { _, _, register -> registered = register } } }
+        ui.setContent { DayWellTheme(darkTheme = true) { LoginScreen(AuthState.Login()) { _, _, register -> registered = register } } }
         val submit = ui.onNode(hasClickAction() and hasText("Create account"))
         submit.performScrollTo().performClick()
         val fields = ui.onAllNodes(hasSetTextAction())

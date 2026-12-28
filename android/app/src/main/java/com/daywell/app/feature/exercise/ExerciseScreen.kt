@@ -98,19 +98,15 @@ fun ExerciseScreen(
                     Problem.RETRY -> R.string.ex_later
                     Problem.NETWORK -> R.string.ex_network
                 }
-                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text(state.detail ?: stringResource(message))
-                        if (problem == Problem.MISSING || (problem == Problem.CONFLICT && recordId == null)) {
-                            TextButton(onClick = onSaved) { Text(stringResource(R.string.ex_return)) }
-                        } else if (recordId != null && (problem == Problem.CONFLICT || state.record == null)) {
-                            TextButton(onClick = {
-                                if (vm.hasChanges()) discard = "reload" else vm.load()
-                            }) { Text(stringResource(R.string.ex_reload)) }
-                        }
+                DayWellError(state.detail ?: stringResource(message)) {
+                    if (problem == Problem.MISSING || (problem == Problem.CONFLICT && recordId == null)) {
+                        TextButton(onClick = onSaved) { Text(stringResource(R.string.ex_return)) }
+                    } else if (recordId != null && (problem == Problem.CONFLICT || state.record == null)) {
+                        TextButton(onClick = {
+                            if (vm.hasChanges()) discard = "reload" else vm.load()
+                        }) { Text(stringResource(R.string.ex_reload)) }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
             }
         },
     ) {
@@ -153,16 +149,16 @@ private fun ExerciseFields(form: ExerciseForm, validate: Boolean, enabled: Boole
         Text(stringResource(R.string.ex_activity), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (name in androidx.compose.ui.res.stringArrayResource(R.array.ex_choices)) {
-                FilterChip(selected = form.activity == name, enabled = enabled,
+                DayWellFilterChip(selected = form.activity == name, enabled = enabled,
                     onClick = { change(form.copy(activity = name)) }, label = { Text(name) })
             }
         }
-        OutlinedTextField(
+        DayWellTextField(
             value = form.activity, onValueChange = { change(form.copy(activity = it)) },
             label = { Text(stringResource(R.string.ex_custom)) },
             placeholder = { Text(stringResource(R.string.ex_example)) },
             modifier = Modifier.fillMaxWidth().testTag("activity"), enabled = enabled,
-            shape = MaterialTheme.shapes.medium, isError = activityError, supportingText = {
+            isError = activityError, supportingText = {
                 Text(if (activityError) stringResource(R.string.ex_activity_error)
                     else stringResource(R.string.ex_counter, form.activity.trim().characters(), 60))
             },
@@ -170,17 +166,17 @@ private fun ExerciseFields(form: ExerciseForm, validate: Boolean, enabled: Boole
     }
     val timeError = (validate || form.minutes.isNotEmpty()) && !form.minutesValid
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
+        DayWellTextField(
             value = form.minutes, onValueChange = { change(form.copy(minutes = it)) },
             modifier = Modifier.fillMaxWidth().testTag("minutes"), singleLine = true, enabled = enabled,
-            shape = MaterialTheme.shapes.medium, label = { Text(stringResource(R.string.ex_duration)) },
+            label = { Text(stringResource(R.string.ex_duration)) },
             trailingIcon = { DurationPicker(form.minutes, enabled) { change(form.copy(minutes = it)) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             isError = timeError, supportingText = if (timeError) {{ Text(stringResource(R.string.ex_time_error)) }} else null,
         )
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (minutes in listOf(15, 30, 45, 60)) {
-                FilterChip(
+                DayWellFilterChip(
                     selected = form.minutes == minutes.toString(), enabled = enabled,
                     onClick = { change(form.copy(minutes = minutes.toString())) },
                     label = { Text(stringResource(R.string.ex_minutes, minutes)) },
