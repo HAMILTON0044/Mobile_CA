@@ -1,6 +1,7 @@
 package com.daywell.app
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.navigation.NavHostController
@@ -14,6 +15,8 @@ import com.daywell.app.core.network.AuthApi
 import com.daywell.app.core.network.RecordApi
 import com.daywell.app.core.network.SessionApis
 import com.daywell.app.core.recordToday
+import com.daywell.app.feature.exercise.ExerciseForm
+import com.daywell.app.feature.exercise.ExerciseSummary
 import com.daywell.app.feature.goals.GOALS
 import com.daywell.app.feature.goals.GoalsApi
 import com.daywell.app.feature.profile.ProfileApi
@@ -40,6 +43,9 @@ class DashboardHistoryTest {
     @get:Rule val ui = createComposeRule()
     @Volatile private var savedChat = false
     private val duration = AtomicInteger(30)
+    private val goalReads = AtomicInteger()
+    private val dayReads = AtomicInteger()
+    @Volatile private var failDayRead = false
 
     private fun fixture(): SessionApis {
         val gson = Gson()
@@ -61,9 +67,16 @@ class DashboardHistoryTest {
                     ""
                 } else """[{"id":1,"question":"My test question","answer":"Fixture answer"}]"""
                 "/profile" -> """{"email":"user@example.com","details":{"displayName":"Alex","avatar":"dawn"},"otherSessions":0}"""
-                "/goals" -> """{"sleepMin":480,"exerciseMin":90}"""
+                "/goals" -> {
+                    goalReads.incrementAndGet()
+                    """{"sleepMin":480,"exerciseMin":90}"""
+                }
                 "/records/3" -> gson.toJson(run)
                 "/records" -> {
+                    if (request.url.queryParameter("from") != null) {
+                        dayReads.incrementAndGet()
+                        if (failDayRead) throw java.io.IOException("Offline")
+                    }
                     val page = when {
                         request.url.queryParameter("cursor") == "more" -> RecordPage(listOf(walk, sleep), null)
                         request.url.queryParameter("limit") == "20" -> RecordPage(listOf(run, walk), "more")
@@ -157,6 +170,36 @@ class DashboardHistoryTest {
             nav.selectTab(Routes.HOME)
             assertEquals(Routes.HOME, nav.currentDestination?.route)
         }
+    }
+
+    /** @author D. Use real Retrofit proxies so an unstable effect key triggers the regression. */
+    @Test fun exercisePreviewOnlyReloadsOnDateChangeOrExplicitRetry() {
+        val apis = fixture()
+        val form = mutableStateOf(ExerciseForm())
+        ui.setContent {
+            DayWellTheme {
+                ExerciseSummary(form.value, null, apis.records, apis.goals, true, null)
+            }
+        }
+        awaitText("Day total · 75 / 90 min")
+        ui.runOnIdle { form.value = form.value.copy(activity = "Running", minutes = "15") }
+        awaitText("Day total · 90 / 90 min")
+        ui.runOnIdle { form.value = form.value.copy(minutes = "30", note = "Park") }
+        awaitText("Day total · 105 / 90 min")
+        assertEquals(1, goalReads.get())
+        assertEquals(1, dayReads.get())
+
+        failDayRead = true
+        ui.runOnIdle { form.value = form.value.copy(day = form.value.day.minusDays(1)) }
+        awaitText("Try again")
+        assertEquals(2, goalReads.get())
+        assertEquals(2, dayReads.get())
+
+        failDayRead = false
+        ui.onNodeWithText("Try again").performClick()
+        awaitText("Day total · 30 / 90 min")
+        assertEquals(3, goalReads.get())
+        assertEquals(3, dayReads.get())
     }
 
     @Test fun exerciseEntryShowsTheSharedToolbarAndPreviewsTheDayWithoutSaving() {

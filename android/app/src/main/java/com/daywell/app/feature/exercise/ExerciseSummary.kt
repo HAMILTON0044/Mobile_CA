@@ -17,6 +17,9 @@ internal fun projectedExerciseMinutes(
     return (logged - replaced).coerceAtLeast(0) + (draft ?: 0)
 }
 
+/** @author D */
+private data class ExerciseDay(val target: Int? = null, val total: Int? = null, val failed: Boolean = false)
+
 /** Read-only preview. Keystrokes change the projection without refetching records. @author D */
 @Composable
 internal fun ExerciseSummary(
@@ -26,26 +29,25 @@ internal fun ExerciseSummary(
     val minutes = form.minutes.toIntOrNull()?.takeIf { form.minutesValid }
     var refresh by remember { mutableIntStateOf(0) }
     val day = form.day
-    var target by remember(goals, refresh) { mutableStateOf<Int?>(null) }
-    var total by remember(api, day, refresh) { mutableStateOf<Int?>(null) }
-    var failed by remember(api, day, refresh) { mutableStateOf(false) }
-    var loading by remember(api, day, refresh) { mutableStateOf(goals != null) }
-    LaunchedEffect(goals, api, day, refresh) {
+    // The signed-in graph owns both clients. Retrofit proxies are unreliable equality keys.
+    val hasGoalsApi = goals != null
+    var summary by remember(day, refresh, hasGoalsApi) { mutableStateOf<ExerciseDay?>(null) }
+    LaunchedEffect(day, refresh, hasGoalsApi) {
         if (goals == null) return@LaunchedEffect
-        try {
-            target = checkNotNull(goals.read().body()).exerciseMin
-            if (target != null) total = RecordRepository(api).today(day).exerciseMin
+        summary = try {
+            val target = checkNotNull(goals.read().body()).exerciseMin
+            val total = if (target != null) RecordRepository(api).today(day).exerciseMin else null
+            ExerciseDay(target, total)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            failed = true
-        } finally {
-            loading = false
+            ExerciseDay(failed = true)
         }
     }
     RecordSummaryCard(
-        sleep = false, minutes = minutes, goal = target, loading = loading, enabled = enabled,
-        onGoals = onGoals, onRetry = if (failed) ({ refresh++ }) else null,
-        dayMinutes = total?.let { projectedExerciseMinutes(day, it, original, minutes) },
+        sleep = false, minutes = minutes, goal = summary?.target,
+        loading = hasGoalsApi && summary == null, enabled = enabled,
+        onGoals = onGoals, onRetry = if (summary?.failed == true) ({ refresh++ }) else null,
+        dayMinutes = summary?.total?.let { projectedExerciseMinutes(day, it, original, minutes) },
     )
 }
